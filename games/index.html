@@ -1830,16 +1830,22 @@ const fsLabel=()=>IC('full','d')+(fsOn()?'全画面を解除':'全画面');
 function fsNote(t){ // 非対応・拒否されたときの案内を、いま開いている画面に出す
   if($('tgo')){tMsg=[t];showTest()}else{msg=t;show(false)}
 }
+let FSWANT=false; // 全画面にしたい状態(下端スワイプなどで勝手に解除されたら、次のタッチで戻す)
 function toggleFS(){
   const d=document,el=d.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen,ex=d.exitFullscreen||d.webkitExitFullscreen;
   const no='この環境では全画面にできません(iPhoneのSafariは非対応。共有→ホーム画面に追加から開くと全画面で遊べます)';
   try{
-    if(fsOn()){ex&&ex.call(d);return}
+    if(fsOn()){FSWANT=false;ex&&ex.call(d);return}
     if(!rq){fsNote(no);return}
-    const r=rq.call(el);if(r&&r.catch)r.catch(()=>fsNote(no));
+    FSWANT=true;const r=rq.call(el);if(r&&r.catch)r.catch(()=>fsNote(no));
   }catch(e){fsNote(no)}
 }
 ['fullscreenchange','webkitfullscreenchange'].forEach(k=>document.addEventListener(k,()=>{document.querySelectorAll('.fsb').forEach(b=>b.innerHTML=fsLabel());try{fit()}catch(e){}}));
+document.addEventListener('pointerdown',e=>{ // 全画面が勝手に解除されたら、次のタッチで全画面に戻す(タッチのみ)
+  if(!FSWANT||fsOn()||e.pointerType!=='touch')return;
+  const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;
+  try{const r=rq&&rq.call(el);if(r&&r.catch)r.catch(()=>{FSWANT=false})}catch(x){FSWANT=false}
+},true);
 // ===== 譜面テスト(開発用): 楽曲データと譜面JSONを入れるだけでテストプレイ =====
 let testMode=false,tInfo=null,tMsg=[],TC={sb:'',eb:'',off:'',auto:false,metro:false};
 try{const o=JSON.parse(localStorage.getItem('amatTest')||'{}');TC.auto=!!o.auto;TC.metro=!!o.metro}catch(e){}
