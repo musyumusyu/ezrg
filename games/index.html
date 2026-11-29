@@ -707,6 +707,13 @@ addEventListener('pointerdown',e=>{
   if(!b||b.disabled)return;
   uiSE(b.id==='zst'||b.id==='zjk'||b.id==='prG'||b.id==='rt'||b.id==='rt2'?'ok':(b.id==='bk'||b.classList.contains('bk'))?'back':'tap');
 },true);
+{ // ボタンを押して離したのにclickが来なかった(押している間に画面が動いた等)ときは、ここでクリックを補う
+  let dn=null,pend=null;const SELB='button,.dc,.tb';
+  addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest(SELB);dn=b&&!b.disabled&&(e.pointerType!=='mouse'||e.button===0)?{b,x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId,got:false}:null},true);
+  addEventListener('click',()=>{if(dn)dn.got=true;if(pend)pend.got=true},true);
+  addEventListener('pointerup',e=>{const d=dn;if(!d||e.pointerId!==d.id)return;dn=null;pend=d;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>24||performance.now()-d.t>900)return;
+    setTimeout(()=>{if(pend===d)pend=null;if(!d.got&&d.b.isConnected&&!d.b.disabled)d.b.click()},70)},true);
+}
 const saveBlob=(name,blob)=>{const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},60000)}; // 共有画面を経由せず、そのままダウンロード(URLは長めに保持)
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // ---- 楽曲ごとの音量の自動調整: 曲全体のラウドネス(無音を除いた平均の大きさ)を測り、基準に揃える。音割れしないよう最大ピークまでしか持ち上げない ----
@@ -1026,7 +1033,7 @@ function draw(){
   g.font=`${ns}px AmatSerif,Georgia,serif`;g.fillStyle=fx?comboGrad(fx,by-ns*.75,by):ST.cn;g.fillText(combo,w/2,by);g.fillStyle=ST.cn;
   if(CFG.showScore){g.font=`${14*K}px AmatSans,system-ui`;g.fillText('SCORE '+(CFG.scoreMode==='sub'?Math.max(0,Math.round(1e6-lostS+bonusNow())):Math.floor(score)),w/2,22*K)}
   if(BT&&BT.play&&CFG.btPts)btHud(w,h);
-  if(CFG.fps){g.font='12px AmatSans,system-ui';g.textAlign='left';g.fillStyle='#fff';g.fillText(FP.v+' fps / '+Math.round(FP.ms||0)+' ms',6,h-8);g.textAlign='center'}
+  if(CFG.fps){g.font='12px AmatSans,system-ui';g.textAlign='left';g.fillStyle='#fff';g.fillText(FP.v+' fps',6,h-8);g.textAlign='center'}
   if(t>end-2){ // 終了演出: ALL PERFECT / FULL COMBO / Live Clear
     const fc=brk===0,ap=fc&&nonP===0,yy=h*.45;g.globalAlpha=Math.min(1,(t-(end-2))/.5);
     g.font=`${ap||fc?'italic 800 ':''}${Math.min(w*(ap||fc?.1:.14),(ap||fc?64:90)*K)}px AmatSans,system-ui`;
@@ -1869,7 +1876,7 @@ function toggleFS(){
   }catch(e){fsNote(no)}
 }
 ['fullscreenchange','webkitfullscreenchange'].forEach(k=>document.addEventListener(k,()=>{document.querySelectorAll('.fsb').forEach(b=>b.innerHTML=fsLabel());try{fit()}catch(e){}}));
-document.addEventListener('pointerdown',e=>{ // 全画面が勝手に解除されたら、次のタッチで全画面に戻す(タッチのみ)
+document.addEventListener('click',e=>{ // 全画面が勝手に解除されたら、次のタップ(離した後)で全画面に戻す。タッチのみ
   if(!FSWANT||fsOn()||e.pointerType!=='touch')return;
   const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;
   try{const r=rq&&rq.call(el);if(r&&r.catch)r.catch(()=>{FSWANT=false})}catch(x){FSWANT=false}
@@ -2861,7 +2868,7 @@ function updateRing(s){
     d.className='dc'+(s&&k===dsel?' on':'')+(av?'':' na')+(alt?' alt':'');
     d.style.transform=`rotate(${-rot}deg)`; // 文字は常に正立
   });
-  const nc=!!s&&!hasChart(s,dsel);$('zlc').classList.toggle('nc',nc);$('zlc').innerHTML=(nc?'':'<small>レベル</small>')+`<b>${nc?lvNone(24):lvTxt(lv,dsel)}</b>`;
+  const nc=!!s&&!hasChart(s,dsel);$('zlc').classList.toggle('nc',nc);$('zlc').innerHTML=(nc?'':'<small>レベル</small>')+`<b${nc?' style="font-size:24px"':''}>${nc?'未実装':lvTxt(lv,dsel)}</b>`;
   if(zr.classList.contains('ni')){void zr.offsetWidth;zr.classList.remove('ni')} // 初回だけアニメ無しで配置
 }
 function renderSel(){
@@ -2878,7 +2885,7 @@ function renderSel(){
     const [x,y,w,hh]=ROWPOS[d],dd=SS.diff,lv=t.lv[dd],inf=songInfo(t,dd),nc=!hasChart(t,dd);
     const mx=d?32:46,fs=Math.max(20,Math.min(mx,(w-40)/Math.max(textW(t.title),4))),dia=d?56:68,cx=x-(d?100:83);
     h+=`<div class="rw ${d?'':'c'}" data-d="${d}" style="left:${x}px;top:${y-hh/2}px;width:${w}px;height:${hh}px"><div style="font-size:${fs}px">${esc(t.title)}</div><small style="font-size:${d?18:22}px">BPM ${t.bpm}　演奏時間 ${inf.time}</small></div>`
-      +`<div class="lc${nc?' nc':''}" style="left:${cx}px;top:${y-dia/2}px;width:${dia}px;height:${dia}px">${nc?'':'<small>レベル</small>'}<b style="font-size:${d?26:34}px">${nc?lvNone(d?16:20):lvTxt(lv,dd)}</b></div>`
+      +`<div class="lc${nc?' nc':''}" style="left:${cx}px;top:${y-dia/2}px;width:${dia}px;height:${dia}px">${nc?'':'<small>レベル</small>'}<b style="font-size:${nc?(d?16:20):(d?26:34)}px">${nc?'未実装':lvTxt(lv,dd)}</b></div>`
       +(!nc&&lvDec(lv,dd)?`<div class="ld" style="left:${cx+dia/2-24}px;top:${y+dia/2-4}px">${lvDec(lv,dd)}</div>`:'');
   }
   const inf=songInfo(s,dsel),hs=HS[hsKey(s,dsel)];
