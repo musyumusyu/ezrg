@@ -167,7 +167,7 @@ button{font:inherit;cursor:pointer}
 #zr.ni *{transition:none!important}
 .dc{position:absolute;width:56px;height:56px;border-radius:50%;border:2px solid #666;color:#222;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .5s cubic-bezier(.25,.8,.25,1),opacity .3s}
 #zr .dc,#zr .jk{pointer-events:auto}
-.dc.on{border:4px solid #fff;box-shadow:0 0 0 3px #f2d200,0 0 12px #fff;z-index:2}.dc.na{opacity:.3;cursor:default}.dc.na.alt{cursor:pointer}
+.dc.on{border:4px solid #fff;box-shadow:0 0 0 3px #f2d200,0 0 12px #fff;z-index:2}.dc.na{opacity:.38}
 .lvc{left:728px;top:461px;width:94px;height:94px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#6ffcff,#10c4ea);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;border:3px solid #fff}
 .lvc small{font-size:20px}.lvc b{font-size:46px;font-weight:500}
 .stb{left:678px;top:634px;width:197px;height:50px;background:linear-gradient(#8fffcf,#14c870);color:#fff;font:italic 900 34px AmatSans,system-ui;text-shadow:0 2px 3px rgba(0,80,40,.35);cursor:pointer}
@@ -1993,7 +1993,8 @@ const DATA_URL_DEFAULT='https://docs.google.com/spreadsheets/d/1HFgTQJoniLT7iGfS
 const SETTINGS_URL_DEFAULT=''; // 設定シートのCSV URL。空=曲シートと同じブックの「settings」「setting」「設定」などのタブを自動で読む。「ウェブに公開」のpub形式URLを使うときだけ、2枚目のCSV URLをここへ
 const SETTINGS_TABS=['settings','setting','Settings','Setting','設定','設定シート','config']; // 2枚目のタブ名の候補(上から順に探す)
 const dataUrl=()=>{let u='';try{u=localStorage.getItem('amatDataUrl')||''}catch(e){}return (DEV&&u)||DATA_URL_DEFAULT};
-const COLS={id:['id','曲id','songid'],title:['title','曲名','タイトル','name'],yomi:['yomi','読み','よみ','ふりがな'],tags:['tags','タグ','ジャンル'],bpm:['bpm'],designer:['designer','譜面制作','制作','譜面作者'],audio:['audio','曲','曲データ','音源','audiourl'],hue1:['hue1','色1','prev_start','試聴開始'],hue2:['hue2','色2','prev_end','試聴終了'],ver:['ver','version','バージョン','更新'],jacket:['jacket','ジャケット','ジャケ','cover','画像','image'],jzoom:['jacket_zoom','ジャケットズーム','ジャケット拡大'],jx:['jacket_x','ジャケットx'],jy:['jacket_y','ジャケットy']};
+const COLS={id:['id','曲id','songid'],title:['title','曲名','タイトル','name'],yomi:['yomi','読み','よみ','ふりがな'],tags:['tags','タグ','ジャンル'],bpm:['bpm'],designer:['designer','譜面制作','制作','譜面作者'],audio:['audio','曲','曲データ','音源','audiourl'],hue1:['hue1','色1','prev_start','試聴開始'],hue2:['hue2','色2','prev_end','試聴終了'],ver:['ver','version','バージョン','更新'],jacket:['jacket','ジャケット','ジャケ','cover','画像','image'],jzoom:['jacket_zoom','ジャケットズーム','ジャケット拡大'],jx:['jacket_x','ジャケットx'],jy:['jacket_y','ジャケットy'],hide:['hide','hidden','非表示','表示しない'],del:['delete','del','消去','削除']};
+const YES=v=>/^(true|1|yes|y|on|✓|✔|☑|○|はい|チェック)$/i.test(String(v||'').trim()); // チェックボックスは TRUE / FALSE で届く
 const clampNum=(v,lo,hi,d)=>{const x=parseFloat(v);return isFinite(x)?Math.min(hi,Math.max(lo,x)):d};
 const nh=h=>String(h).trim().toLowerCase().replace(/[\s_\u3000]/g,'');
 function parseCSV(t){
@@ -2242,13 +2243,15 @@ function parseSheet(text){
   const ci={};for(const k in COLS)ci[k]=find(COLS[k]);
   if(ci.id<0||ci.title<0)throw Error('シートに id と title の列が見つかりません(1行目は見出し)');
   const dc={};for(const [k,nm] of DIFFS)dc[k]={lv:find([k+'_lv',k+'定数',k+'譜面定数',nm+'_lv',nm+'定数']),ch:find([k+'_chart',k+'譜面',k+'_json',k+'_url',nm+'_chart'])};
-  const songs=[],warn=[],seen=new Set(),get=(r,k)=>ci[k]>=0?String(r[ci[k]]??'').trim():'',abs=u=>new URL(u,location.href).href;
+  const songs=[],dels=[],warn=[],seen=new Set(),get=(r,k)=>ci[k]>=0?String(r[ci[k]]??'').trim():'',abs=u=>new URL(u,location.href).href;
   rows.slice(hi+1).forEach((r,ri)=>{
-    const id=get(r,'id'),title=get(r,'title');if(!id||!title){warn.push(`${hi+ri+2}行目あたり: id か title が空のため読み飛ばしました`);return}
+    const id=get(r,'id'),title=get(r,'title');
+    if(id&&YES(get(r,'del'))){dels.push(id);seen.add(id);return} // 消去: 保存データも消し、ダウンロードも表示もしない
+    if(!id||!title){warn.push(`${hi+ri+2}行目あたり: id か title が空のため読み飛ばしました`);return}
     if(seen.has(id)){warn.push(`id「${id}」が重複しています`);return}seen.add(id);
     let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))%360;
     const h1=parseFloat(get(r,'hue1')),h2=parseFloat(get(r,'hue2'));
-    const meta={title,yomi:get(r,'yomi')||title,tags:get(r,'tags').split(/[\/|｜、]/).map(x=>x.trim()).filter(Boolean),bpm:parseFloat(get(r,'bpm'))||120,designer:get(r,'designer')||'---',hue:[h,(h+60)%360],pv:isFinite(h1)||isFinite(h2)?[isFinite(h1)?h1:null,isFinite(h2)?h2:null]:null,lv:{},order:ri,ver:get(r,'ver'),jz:clampNum(get(r,'jzoom'),.5,4,1),jx:clampNum(get(r,'jx'),-50,50,0),jy:clampNum(get(r,'jy'),-50,50,0)};
+    const meta={title,yomi:get(r,'yomi')||title,tags:get(r,'tags').split(/[\/|｜、]/).map(x=>x.trim()).filter(Boolean),bpm:parseFloat(get(r,'bpm'))||120,designer:get(r,'designer')||'---',hue:[h,(h+60)%360],pv:isFinite(h1)||isFinite(h2)?[isFinite(h1)?h1:null,isFinite(h2)?h2:null]:null,lv:{},order:ri,hide:YES(get(r,'hide')),ver:get(r,'ver'),jz:clampNum(get(r,'jzoom'),.5,4,1),jx:clampNum(get(r,'jx'),-50,50,0),jy:clampNum(get(r,'jy'),-50,50,0)};
     const chartUrls={};
     for(const [k,nm] of DIFFS){
       const raw=dc[k].lv>=0?String(r[dc[k].lv]??'').trim():'';if(raw==='')continue;
@@ -2261,7 +2264,7 @@ function parseSheet(text){
     const jacketUrl=get(r,'jacket')?abs(get(r,'jacket')):'';
     songs.push({id,meta,chartUrls,audioUrl,jacketUrl,asig:JSON.stringify([meta.ver,audioUrl,Object.entries(chartUrls)]),jsig:jacketUrl,metaSig:JSON.stringify(meta)});
   });
-  return {songs,warn,nrows:rows.length-hi-1};
+  return {songs,dels,warn,nrows:rows.length-hi-1};
 }
 // --- 保存先(IndexedDB。使えない環境ではこのセッション中だけメモリに保持) ---
 const MEM={songs:new Map(),audio:new Map()};let kvDb=null,kvOK=true;
@@ -2295,7 +2298,7 @@ async function fetchJacket(url){ // ジャケットを取得し長辺768px以内
   }catch(e){return undefined}
 }
 function rebuildSongs(){ // ダウンロード曲があればそれを選曲に出す(デモ曲は開発者モードのときだけ末尾に残す)
-  const dl=STORE.slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(r=>({id:r.id,title:r.title,yomi:r.yomi,tags:r.tags,bpm:r.bpm,designer:r.designer,hue:r.hue,pv:r.pv,lv:r.lv,jacket:jacketSrc(r),jz:r.jz,jx:r.jx,jy:r.jy,impl:Object.values(r.lv).some(v=>v>0)?undefined:false,store:true,data:{charts:r.charts}}));
+  const dl=STORE.filter(r=>!r.hide).slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(r=>({id:r.id,title:r.title,yomi:r.yomi,tags:r.tags,bpm:r.bpm,designer:r.designer,hue:r.hue,pv:r.pv,lv:r.lv,jacket:jacketSrc(r),jz:r.jz,jx:r.jx,jy:r.jy,impl:Object.values(r.lv).some(v=>v>0)?undefined:false,store:true,data:{charts:r.charts}}));
   SONGS.length=0;SONGS.push(...(dl.length?[]:DEMO_SONGS),...dl,...(dl.length&&DEV?DEMO_SONGS:[]));
   infoC.clear();
 }
@@ -2331,6 +2334,9 @@ async function checkUpdates(manual){
   UPD.err='';if(manual){UPD.msg='確認中…';renderUpd()}
   try{
     const sheet=await fetchSheet(url),local=new Map(STORE.map(r=>[r.id,r])),pending=[];let ch=false;
+    for(const id of sheet.dels||[]){ // 消去指定の曲: 保存を消す(ダウンロードもしない)
+      if(local.has(id)){try{await kvDel('songs',id);await kvDel('audio',id)}catch(e){}STORE=STORE.filter(r=>r.id!==id);local.delete(id);ch=true}
+    }
     for(const sg of sheet.songs){
       const l=local.get(sg.id);
       if(!l||l.asig!==sg.asig)pending.push(sg);
@@ -2347,11 +2353,11 @@ async function downloadPending(){
   if(UPD.busy||!UPD.pending.length)return;
   UPD.busy=true;UPD.err='';UPD.msg='';JFAIL=[];const list=UPD.pending.slice(),left=[],fail=[];let ok=0;
   for(let i=0;i<list.length;i++){
-    const sg=list[i];UPD.prog=`${i+1}/${list.length} ${sg.meta.title}`;renderUpd();
+    const sg=list[i],nm=DEV?sg.id:'曲'+(i+1);UPD.prog=`${i+1}/${list.length}`;renderUpd(); // 曲名は出さない(非表示の曲もあるため)
     try{
       if(sg.jacketOnly){ // ジャケットだけ取り直す(曲・譜面は再ダウンロードしない)
         const l=STORE.find(r=>r.id===sg.id);if(!l)throw Error('保存データが見つかりません');
-        const j=await fetchJacket(sg.jacketUrl);if(j===undefined)JFAIL.push(sg.meta.title);
+        const j=await fetchJacket(sg.jacketUrl);if(j===undefined)JFAIL.push(nm);
         await kvPut('songs',{...l,...sg.meta,metaSig:sg.metaSig,jsig:j===undefined?'':sg.jsig,jacket:j||null});
         ok++;continue;
       }
@@ -2365,10 +2371,10 @@ async function downloadPending(){
       let audio=null;
       if(sg.audioUrl){const r=await fetch(sg.audioUrl);if(!r.ok)throw Error(`曲ファイルを取得できません(HTTP ${r.status})`);audio=await r.arrayBuffer()}
       if(audio)await kvPut('audio',{id:sg.id,data:audio});else await kvDel('audio',sg.id);
-      const jacket=await fetchJacket(sg.jacketUrl);if(jacket===undefined)JFAIL.push(sg.meta.title); // 失敗しても曲は保存(ジャケットは次回再試行)
+      const jacket=await fetchJacket(sg.jacketUrl);if(jacket===undefined)JFAIL.push(nm); // 失敗しても曲は保存(ジャケットは次回再試行)
       await kvPut('songs',{id:sg.id,asig:sg.asig,metaSig:sg.metaSig,jsig:jacket===undefined?'':sg.jsig,jacket:jacket||null,...sg.meta,charts});
       ok++;
-    }catch(e){left.push(sg);fail.push(`${sg.meta.title}: ${e.message||e}`)}
+    }catch(e){left.push(sg);fail.push(`${nm}: ${e.message||e}`)}
   }
   try{STORE=(await kvAll('songs'))||[]}catch(e){}
   rebuildSongs();UPD.busy=false;UPD.pending=left;
@@ -2463,19 +2469,20 @@ function songChart(s,d){ // 難易度が低いほどノーツを減らす(デモ
 }
 function songInfo(s,d){ // 総ノーツ数・演奏時間
   const k=s.id+'|'+d+'|'+L;let v=infoC.get(k);if(v)return v;
-  if(s.impl===false)v={notes:'---',time:'-:--',sec:0};
+  if(s.impl===false||!hasChart(s,d))v={notes:'---',time:'-:--',sec:0};
   else try{const c=songChart(s,d);const ns=compile(c),sec=Math.max(0,Math.round(end-3));v={notes:countJudge(ns),time:Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'),sec}}catch(e){v={notes:'-',time:'-:--',sec:0}}
   infoC.set(k,v);return v;
 }
 const toRoman=n=>{const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let r='';for(const [v,t] of m)while(n>=v){r+=t;n-=v}return r};
 const isUlt=d=>d==='ultimate'; // アルティメイトのレベルはローマ数字で表示(シートの値は普通の数字でOK。小数部分は表示しない)
 const lvInt=(v,d)=>v?(isUlt(d)&&v>=1&&v<4000?toRoman(Math.floor(v)):(v>=10&&!isUlt(d)&&v-Math.floor(v)>=.5-1e-9?Math.floor(v)+'+':Math.floor(v))):'-',lvDec=(v,d)=>v&&!isUlt(d)?v.toFixed(1):'';
+const lvNone=(sz)=>`<span style="font-size:${sz}px;white-space:nowrap">未実装</span>`; // 譜面が無い難易度
 const lvTxt=(v,d)=>{const t=lvInt(v,d),n=String(t).length,k=/\+$/.test(t)?.82:n<=2?1:n===3?.8:n===4?.66:.52; // ローマ数字は長いとき縮小して円に収める
   return k<1?`<span style="display:inline-block;transform:scale(${k});white-space:nowrap">${t}</span>`:t};
 const hasChart=(s,d)=>!s?false:s.custom||(s.impl!==false&&s.lv[d]>0); // その難易度の譜面があるか(譜面定数0=実装待ちは無し扱い)
 function sortCmp(a,b){
   if(a.custom||b.custom)return a.custom?-1:1; // カスタム譜面は常に先頭
-  const ix=s=>SONGS.indexOf(s),da=pickDiff(a,SS.diff),db=pickDiff(b,SS.diff);let r=0;
+  const ix=s=>SONGS.indexOf(s),da=SS.diff,db=SS.diff;let r=0;
   switch(SS.sort){
     case 'lv':r=(a.lv[da]||0)-(b.lv[db]||0);break;
     case 'kana':r=(a.yomi||a.title).localeCompare(b.yomi||b.title,'ja');break;
@@ -2808,7 +2815,7 @@ function ringInit(){ // 右パネルは1度だけ作って、選曲のたびに�
 }
 // s=null のときは曲なし表示。選択中の難易度が一番上(▼の下)に来るようリングを回す
 function updateRing(s){
-  const zr=$('zr'),dsel=s?pickDiff(s,SS.diff):SS.diff,lv=s?s.lv[dsel]:0;
+  const zr=$('zr'),dsel=SS.diff,lv=s?s.lv[dsel]:0; // 譜面の無い難易度でも、選んだ難易度へリングを回す
   zr.style.setProperty('--dc',DCOL[dsel]);
   const jk=$('zjk');jk.style.display=$('zar').style.display=s?'':'none';jk.style.cursor='pointer';jk.onclick=()=>$('zst').click(); // ジャケットをタップしてもStart
   if(s){const [h0,h1]=s.hue;jk.style.background=`linear-gradient(135deg,hsl(${h0} 85% 68%),hsl(${h1} 85% 74%))`;jk.innerHTML=s.jacket?`<img class="jimg" src="${s.jacket}" alt="" draggable="false" style="object-position:${50+(s.jx||0)}% ${50+(s.jy||0)}%;transform:scale(${s.jz||1})">`:`<i>♪</i><span>${esc(s.title)}</span>`}
@@ -2818,11 +2825,11 @@ function updateRing(s){
   ringRot=rot;
   $('zdr').style.transform=`rotate(${rot}deg)`;
   zr.querySelectorAll('.dc').forEach(d=>{
-    const k=d.dataset.df,av=s?s.lv[k]!==undefined:false,alt=!av&&SS.un&&anyHas(k); // 未実装非表示ON中は、譜面の無い難易度も押して「その難易度がある曲」へ飛べる
+    const k=d.dataset.df,av=s?hasChart(s,k):false,alt=!av&&SS.un&&anyHas(k); // 未実装非表示ON中は、譜面の無い難易度も押して「その難易度がある曲」へ飛べる
     d.className='dc'+(s&&k===dsel?' on':'')+(av?'':' na')+(alt?' alt':'');
     d.style.transform=`rotate(${-rot}deg)`; // 文字は常に正立
   });
-  $('zlc').innerHTML=`<small>レベル</small><b>${lvTxt(lv,dsel)}</b>`;
+  $('zlc').innerHTML=`<small>レベル</small><b>${s&&!hasChart(s,dsel)?lvNone(19):lvTxt(lv,dsel)}</b>`;
   if(zr.classList.contains('ni')){void zr.offsetWidth;zr.classList.remove('ni')} // 初回だけアニメ無しで配置
 }
 function renderSel(){
@@ -2830,17 +2837,17 @@ function renderSel(){
   if(!s){
     zl.innerHTML='<div class="a" style="left:100px;top:300px;font-size:30px;color:#14166e">該当する曲がありません</div>';updateRing(null);kn.style.top='5px';return;
   }
-  const dsel=pickDiff(s,SS.diff);
+  const dsel=SS.diff;
   let h='';
   const n=selVis.length,seen=new Set();
   for(const d of [0,1,-1,2,-2]){
     const ix=((selIdx+d)%n+n)%n;if(seen.has(ix))continue;seen.add(ix); // ループ表示。曲が少ないときは同じ曲を重ねて出さない
     const t=selVis[ix];
-    const [x,y,w,hh]=ROWPOS[d],dd=pickDiff(t,SS.diff),lv=t.lv[dd],inf=songInfo(t,dd);
+    const [x,y,w,hh]=ROWPOS[d],dd=SS.diff,lv=t.lv[dd],inf=songInfo(t,dd),nc=!hasChart(t,dd);
     const mx=d?32:46,fs=Math.max(20,Math.min(mx,(w-40)/Math.max(textW(t.title),4))),dia=d?56:68,cx=x-(d?100:83);
     h+=`<div class="rw ${d?'':'c'}" data-d="${d}" style="left:${x}px;top:${y-hh/2}px;width:${w}px;height:${hh}px"><div style="font-size:${fs}px">${esc(t.title)}</div><small style="font-size:${d?18:22}px">BPM ${t.bpm}　演奏時間 ${inf.time}</small></div>`
-      +`<div class="lc" style="left:${cx}px;top:${y-dia/2}px;width:${dia}px;height:${dia}px"><small>レベル</small><b style="font-size:${d?26:34}px">${lvTxt(lv,dd)}</b></div>`
-      +(lvDec(lv,dd)?`<div class="ld" style="left:${cx+dia/2-24}px;top:${y+dia/2-4}px">${lvDec(lv,dd)}</div>`:'');
+      +`<div class="lc" style="left:${cx}px;top:${y-dia/2}px;width:${dia}px;height:${dia}px"><small>レベル</small><b style="font-size:${d?26:34}px">${nc?lvNone(d?13:17):lvTxt(lv,dd)}</b></div>`
+      +(!nc&&lvDec(lv,dd)?`<div class="ld" style="left:${cx+dia/2-24}px;top:${y+dia/2-4}px">${lvDec(lv,dd)}</div>`:'');
   }
   const inf=songInfo(s,dsel),hs=HS[hsKey(s,dsel)];
   h+='<div class="tri" data-d="-1" style="left:313px;top:258px">'+TRI(0)+'</div>'
@@ -2894,6 +2901,27 @@ function showSelect(){
   };
   menu();
   $('zun').onchange=()=>{SS.un=$('zun').checked;pr();menu()};
+  { // 開発者モード: 「未実装非表示」を素早く3回タップ → データの更新確認と新曲などのダウンロード(曲名は出さない)
+    const lb=$('zun').closest('.zck');let tp=[];
+    if(lb)lb.addEventListener('pointerdown',()=>{
+      if(!DEV)return;const n=Date.now();tp=tp.filter(t=>n-t<1000);tp.push(n);
+      if(tp.length<3)return;tp=[];
+      setTimeout(async()=>{
+        SS.un=!SS.un;$('zun').checked=SS.un;pr(); // 3回タップで切り替わった分を元に戻す
+        if(UPD.busy){selToast('ダウンロード中です');return}
+        if(!dataUrl()){selToast('データURLが未設定です');return}
+        selToast('読み込み中…');
+        await checkUpdates(true);
+        if(UPD.err){selToast(UPD.err.slice(0,40));return}
+        if(!UPD.pending.length){selToast(UPD.msg||'✓ 最新です');if(ov.classList.contains('sel'))showSelect();return}
+        const iv=setInterval(()=>selToast('ダウンロード中 '+(UPD.prog||'')),300);
+        try{await downloadPending()}catch(e){}
+        clearInterval(iv);
+        selToast(UPD.err?'一部をダウンロードできませんでした':(UPD.msg||'完了'));
+        if(ov.classList.contains('sel'))showSelect();
+      },0);
+    });
+  }
   $('zq').oninput=()=>{SS.q=$('zq').value;pr();menu()};
   $('zsb').onclick=()=>$('zq').focus();
   const toggle=id=>{const m=$(id),o=m.style.display==='block';closeMenus();if(!o)m.style.display='block'};
@@ -2913,7 +2941,7 @@ function showSelect(){
   $('zpr').onclick=async()=>{
     const s=selVis[selIdx];if(!s)return;
     if(s.impl===false){selToast('この曲はまだ未実装です');return}
-    const d=pickDiff(s,SS.diff);
+    const d=SS.diff;
     if(!hasChart(s,d)){selToast('この難易度はまだ実装待ちです');return}
     if(s.store){selToast('読み込み中…');try{await prepSong(s)}catch(e){selToast('曲を読み込めません');return}}
     cur={song:s,diff:d};testMode=false;PRAC=loadPrac();showPractice();
@@ -2921,7 +2949,7 @@ function showSelect(){
   $('zst').onclick=async()=>{
     const s=selVis[selIdx];if(!s)return;
     if(s.impl===false){selToast('この曲はまだ未実装です');return}
-    const d=pickDiff(s,SS.diff);
+    const d=SS.diff;
     if(!hasChart(s,d)){selToast('この難易度はまだ実装待ちです');return}
     if(s.store){selToast('読み込み中…');try{await prepSong(s)}catch(e){selToast('曲を読み込めません');return}}
     if(BT&&BT.pick){if(d!==(BT.cfgNow&&BT.cfgNow.diff)){selToast('親が決めた難易度の譜面がありません');return}btPicked(s,d);return}
@@ -2929,7 +2957,7 @@ function showSelect(){
   };
   if(BT&&BT.pick){$('zst').textContent='決定';$('zpr').style.display='none';$('zhm').onclick=()=>{BT.out.top={phase:'cfg'};BT.pick=false;BT.scr='';SS.diff=BT.prevDiff||SS.diff;BT.prevDiff='';btPush();btScr('<div class="bth">…</div>',btLeave)}}
   // 難易度リング(#zr はクリックを通さない設定なので、円だけ有効にする)
-  $('zr').onclick=e=>{if(BT&&BT.pick)return;const b=e.target.closest('[data-df]');if(!b||(b.classList.contains('na')&&!b.classList.contains('alt')))return;SS.diff=b.dataset.df;pr();menu()};
+  $('zr').onclick=e=>{if(BT&&BT.pick)return;const b=e.target.closest('[data-df]');if(!b)return;SS.diff=b.dataset.df;pr();menu()};
   // 曲リスト: タップで選択 / 上下スワイプ / ホイール / ▲▼
   $('zl').addEventListener('pointerdown',e=>{
     const t=e.target.closest('[data-d]'),dd=t?+t.dataset.d:0,y0=e.clientY,i0=selIdx;let moved=false;
