@@ -147,7 +147,7 @@ button{font:inherit;cursor:pointer}
 .rw.c{background:linear-gradient(#e2ffb4,#a8ecff)}
 .rw small{font-size:21px;color:#222}
 .lc{position:absolute;border-radius:50%;background:radial-gradient(circle at 40% 30%,#6ffcff,#17c9e8);border:2px solid #fff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
-.lc small{font-size:14px;opacity:.9}.lc b{font-weight:500}
+.lc.nc,.lvc.nc{background:radial-gradient(circle at 40% 30%,#ffc2e0,#ff6fae)}.lc small{font-size:14px;opacity:.9}.lc b{font-weight:500}
 .ld{position:absolute;width:48px;height:20px;border-radius:99px;background:#fff;font-size:14px;color:#223;text-align:center;line-height:20px;border:1px solid #9ad}
 .tri{position:absolute;width:66px;height:52px;background:#33e6c6;filter:drop-shadow(0 0 2px #0a9);cursor:pointer}
 .dt{position:absolute;left:410px;width:190px;height:24px;border-radius:14px;background:rgba(255,255,255,.8);font-size:15px;display:flex;justify-content:space-between;align-items:center;padding:0 10px;color:#14166e}
@@ -955,15 +955,16 @@ function draw(){
     if(SIM.src!==notes){SIM.src=notes;const gr=new Map();
       for(const n of notes){
         if(!(n.pts?(n.type!=='guide'&&n.hrect):n.type!=='damage'))continue; // ダメージ・ガイド・中継点(粒)以外の全ノーツ。帯ノーツは始点が四角のときだけ
-        const key=Math.round(n.t*1000)+'|'+n.sc;if(!gr.has(key))gr.set(key,[]);gr.get(key).push(n);
+        const key=Math.round(n.t*1000); // レイヤー(ソフラン)が違っても、同じ時刻なら同時押し
+        if(!gr.has(key))gr.set(key,[]);gr.get(key).push(n);
       }
       SIM.g=[...gr.values()].filter(a=>a.length>1)}
     g.strokeStyle=ST.sc;g.lineWidth=ST.sw;
     for(const all of SIM.g){
-      const yy=Y(all[0],all[0].t);if(yy<-10||yy>h+10)continue;
       const arr=all.filter(n=>!n.done&&!(n.pts&&n.head));if(arr.length<2)continue;
       arr.sort((p,q)=>p.lane-q.lane);
-      for(let i=0;i<arr.length-1;i++){const p=arr[i],q=arr[i+1];g.beginPath();g.moveTo(ox+(p.lane+p.w/2)*lw,yy);g.lineTo(ox+(q.lane+q.w/2)*lw,yy);g.stroke()}
+      // ノーツごとの本当の高さを結ぶ: 同じレイヤーなら水平、レイヤー別ソフランで高さが違えば斜めに伸び縮みする
+      for(let i=0;i<arr.length-1;i++){const p=arr[i],q=arr[i+1],ya=Y(p,p.t),yb=Y(q,q.t);if(Math.max(ya,yb)<-10||Math.min(ya,yb)>h+10)continue;g.beginPath();g.moveTo(ox+(p.lane+p.w/2)*lw,ya);g.lineTo(ox+(q.lane+q.w/2)*lw,yb);g.stroke()}
     }
   }
   const bg=g.createLinearGradient(0,0,0,jy);bg.addColorStop(0,ST.bt);bg.addColorStop(1,ST.bb);
@@ -1591,7 +1592,7 @@ function btRoulette(cfg){
   const N=36,tgi=30,items=[];for(let i=0;i<N;i++)items.push(i===tgi?tg:pool[Math.floor(Math.random()*pool.length)]||tg);
   const W=170,G=14;
   btScr(`<div class="btrl"><div class="btrlm">▼</div><div class="btrlv"><div class="btrls" id="btrls" style="width:${N*(W+G)}px">${items.map((s,i)=>`<div class="btrli" data-i="${i}">${btJk(s,W)}</div>`).join('')}</div></div><div class="btrlt" id="btrlt">抽選中…</div></div>`,null,'btrlbg');
-  BT.rlBusy=true;
+  BT.rlBusy=true;btEnsure(cfg);
   const strip=$('btrls');
   // 実際の ▼ の位置と目的のジャケットの中心を測って合わせる(画面幅に依存しない)
   const mk=ov.querySelector('.btrlm').getBoundingClientRect(),sr0=strip.getBoundingClientRect(),c0=mk.left+mk.width/2-sr0.left;
@@ -1612,14 +1613,36 @@ function btTick(){ // カラカラ抽選の1音
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime((CFG.seVol/100)*.35,t+.002);g.gain.exponentialRampToValueAtTime(.001,t+.045);
     o.connect(f);f.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.06)}catch(e){}
 }
+// 決まった曲が端末に無い/古いときは、準備の段階で更新確認→その曲だけダウンロードする(曲名は出さない)
+async function btEnsure(cfg){
+  const b=BT;if(!b||!cfg||!cfg.song||b.ens===cfg.song)return;
+  b.ens=cfg.song;b.dl='確認中…';
+  const upd=()=>{const e=$('btdl');if(e&&BT===b)e.textContent=b.dl?'読み込み中 '+b.dl:''};upd();
+  try{
+    if(navigator.onLine!==false&&dataUrl()){
+      if(!UPD.busy)await checkUpdates(false);
+      const mine=UPD.pending.filter(q=>q.id===cfg.song);
+      if(mine.length&&!UPD.busy){
+        const rest=UPD.pending.filter(q=>q.id!==cfg.song);UPD.pending=mine;
+        const iv=setInterval(()=>{b.dl=UPD.prog||'';upd()},250);
+        try{await downloadPending()}catch(e){}
+        clearInterval(iv);UPD.pending=UPD.pending.concat(rest);
+      }
+    }
+  }catch(e){}
+  b.dl='';
+  if(BT!==b)return;
+  if(b.st&&b.st.phase==='room'&&!b.inSet&&!b.play&&!b.cd){b.sig='';b.scr='';btOnState()}
+}
 // --- 対戦ルーム ---
 function btRoom(me,opp,cfg){
+  btEnsure(cfg);
   const sg=SONGS.find(s=>s.id===cfg.song);
   if(sg&&sg.store&&PV.id!==sg.id){PV.keep=true;pvStop(true);PV.id=sg.id;pvPlay(sg,PV.gen)} // 決まった曲の試聴
-  btScr(`<div class="btsong">${btJk(sg,110)}<div><div class="btsn">${esc(sg?sg.title:'(曲が見つかりません)')}</div><span class="bdg">${esc(DNAME[cfg.diff]||cfg.diff||'')}</span></div></div>
+  btScr(`<div class="btsong">${btJk(sg,110)}<div><div class="btsn">${sg?esc(sg.title):BT.dl?'読み込み中…':'(曲が見つかりません)'}</div><span class="bdg">${esc(DNAME[cfg.diff]||cfg.diff||'')}</span></div></div>
   <button class="gl cy" id="btset" style="padding:7px 26px;font-size:15px">ゲーム設定(速度・判定調整など)</button>
   <div class="btcards">${btCard(me,'あなた',BT.isHost)}<div class="btvs">VS</div>${opp?btCard(opp,'相手',!BT.isHost):'<div class="btpc"><b>相手が退出しました</b></div>'}</div>
-  <div class="btrow"><button class="gl ${me.ready?'or':'gr'} btbig" id="btrd">${me.ready?'準備完了を取り消す':'準備完了'}</button><button class="gl ${CFG.btPts?'cy':'off'}" id="btpt">対戦中のポイント表示 ${CFG.btPts?'ON':'OFF'}</button></div>`,btLeave,'room');
+  <div class="btrow"><button class="gl ${me.ready?'or':'gr'} btbig" id="btrd"${!me.ready&&(BT.dl||!sg)?' disabled':''}>${me.ready?'準備完了を取り消す':'準備完了'}</button><button class="gl ${CFG.btPts?'cy':'off'}" id="btpt">対戦中のポイント表示 ${CFG.btPts?'ON':'OFF'}</button></div><div class="btmsg" id="btdl">${BT.dl?'読み込み中 '+esc(BT.dl):''}</div>`,btLeave,'room');
   $('btset').onclick=()=>{BT.inSet=true;setBack=()=>{BT.inSet=false;BT.sig='';BT.scr='';btOnState()};showSet()};
   $('btrd').onclick=async()=>{const sg2=SONGS.find(s=>s.id===cfg.song);if(!me.ready&&sg2&&sg2.store){const b=$('btrd');b.textContent='曲を読み込み中…';try{await prepSong(sg2)}catch(e){b.textContent='曲を読み込めません';return}}BT.out.me={ready:me.ready?0:1};btPush()};
   $('btpt').onclick=()=>{CFG.btPts=!CFG.btPts;savePrefs();BT.sig='';btOnState()};
@@ -2829,7 +2852,7 @@ function updateRing(s){
     d.className='dc'+(s&&k===dsel?' on':'')+(av?'':' na')+(alt?' alt':'');
     d.style.transform=`rotate(${-rot}deg)`; // 文字は常に正立
   });
-  $('zlc').innerHTML=`<small>レベル</small><b>${s&&!hasChart(s,dsel)?lvNone(19):lvTxt(lv,dsel)}</b>`;
+  const nc=!!s&&!hasChart(s,dsel);$('zlc').classList.toggle('nc',nc);$('zlc').innerHTML=(nc?'':'<small>レベル</small>')+`<b>${nc?lvNone(24):lvTxt(lv,dsel)}</b>`;
   if(zr.classList.contains('ni')){void zr.offsetWidth;zr.classList.remove('ni')} // 初回だけアニメ無しで配置
 }
 function renderSel(){
@@ -2846,7 +2869,7 @@ function renderSel(){
     const [x,y,w,hh]=ROWPOS[d],dd=SS.diff,lv=t.lv[dd],inf=songInfo(t,dd),nc=!hasChart(t,dd);
     const mx=d?32:46,fs=Math.max(20,Math.min(mx,(w-40)/Math.max(textW(t.title),4))),dia=d?56:68,cx=x-(d?100:83);
     h+=`<div class="rw ${d?'':'c'}" data-d="${d}" style="left:${x}px;top:${y-hh/2}px;width:${w}px;height:${hh}px"><div style="font-size:${fs}px">${esc(t.title)}</div><small style="font-size:${d?18:22}px">BPM ${t.bpm}　演奏時間 ${inf.time}</small></div>`
-      +`<div class="lc" style="left:${cx}px;top:${y-dia/2}px;width:${dia}px;height:${dia}px"><small>レベル</small><b style="font-size:${d?26:34}px">${nc?lvNone(d?13:17):lvTxt(lv,dd)}</b></div>`
+      +`<div class="lc${nc?' nc':''}" style="left:${cx}px;top:${y-dia/2}px;width:${dia}px;height:${dia}px">${nc?'':'<small>レベル</small>'}<b style="font-size:${d?26:34}px">${nc?lvNone(d?16:20):lvTxt(lv,dd)}</b></div>`
       +(!nc&&lvDec(lv,dd)?`<div class="ld" style="left:${cx+dia/2-24}px;top:${y+dia/2-4}px">${lvDec(lv,dd)}</div>`:'');
   }
   const inf=songInfo(s,dsel),hs=HS[hsKey(s,dsel)];
