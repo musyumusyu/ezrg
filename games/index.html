@@ -883,7 +883,7 @@ const $=id=>document.getElementById(id);
 const KS={4:'DFJK',6:'SDFJKL',8:'ASDFJKL;'};
 // ===== 見た目パラメータ(見た目調整パネルで変更・保存される)=====
 const ST0={bg:'#000000',lane:'#4d4d4d',lc0:'#22ffff',lc1:'#ffa0ff',lc2:'#ffff99',lc3:'#33ee00',bw:4,li:.075,judge:'#ff1818',jw:3,key:'#66ff99',ks:.38,
- nh:.13,ni:.165,inner:.5,tp:'#10c8ff',fl:'#ff66cc',sl:'#99ff44',cr:'#ffd21a',dm:'#a040ff',dmo:'#ff1010',tr:'#b4ff9a',rl:'#00e68a',
+ nh:.13,ni:.165,inner:.5,tp:'#10c8ff',fl:'#ff66cc',sl:'#99ff44',cr:'#ffd21a',dm:'#a040ff',dmo:'#ff1010',tr:'#b4ff9a',rl:'#00e68a',rlc:'#f5c000',
  chs:1.05,cho:4,bi:.26,ba:.9,bt:'#a6ffcc',bb:'#99ffbb',gd:'#7cf0b0',ga:.4,sc:'#c8ffff',sw:4,cl:'#f4a09c',cn:'#ffffff',cs:.24,jt:80};
 let ST={...ST0,...(SHC.style||{})};
 function rr(x,y,w,h,r,G=g){r=Math.min(r,w/2,h/2);G.beginPath();G.moveTo(x+r,y);G.arcTo(x+w,y,x+w,y+h,r);G.arcTo(x+w,y+h,x,y+h,r);G.arcTo(x,y+h,x,y,r);G.arcTo(x,y,x+w,y,r);G.closePath()}
@@ -997,7 +997,7 @@ function draw(){
       }
     }else if(y>-40&&y<h+40){
       if(u<1){g.globalAlpha=.25;pill(ox+n.lane*lw+PX,y,ww,col,ph);g.globalAlpha=1}
-      if(n.type==='trace'&&!n.look){rr(x,y-ph*.28,ww,ph*.56,ph*.28);g.fillStyle=n.color||(n.crit?ST.cr:ST.tr);g.fill();diamond(x+ww/2,y,ph*.62,ST.rl)}
+      if(n.type==='trace'&&!n.look){rr(x,y-ph*.28,ww,ph*.56,ph*.28);g.fillStyle=n.color||(n.crit?ST.cr:ST.tr);g.fill();diamond(x+ww/2,y,ph*.62,n.crit&&!n.color?ST.rlc:ST.rl)}
       else if(n.type==='damage'){
         const bw=3; // 赤い縁の太さ(棒の内側に収める)
         rr(x,y-ph/2,ww,ph,ph/2);
@@ -1037,13 +1037,14 @@ const seekBtn=(id,txt,dt,side)=>{const b=document.createElement('button');b.id=i
   b.onclick=()=>{if(!run||!PRAC)return;PRAC.seek=Math.max(0,Math.min(T()+dt,end-4));run=false;start()};document.body.appendChild(b)};
 seekBtn('sk1','−10秒',-10,'left');seekBtn('sk2','+10秒',10,'right');
 const playUI=v=>{$('sk1').style.display=$('sk2').style.display=v&&PRAC&&cur?'block':'none';$('rt').style.display=v&&!BT?'block':'none';$('hm').style.display=v?'block':'none';$('hm').textContent=BT?'退出':testMode?'テストへ':PRAC&&cur?'練習設定へ':'選曲へ'};
-function loop(){
-  if(!run)return;
+let LG=0; // ループの世代。リトライ連打で古いループが生き残って、フレームごとの処理が倍々に増えるのを防ぐ
+function loop(g){
+  if(!run||g!==LG)return;
   const n0=performance.now();
-  if(CFG.fpsCap===60&&n0-FP.last<14){requestAnimationFrame(loop);return} // 60fps指定: 120Hz画面では1フレームおきに処理
+  if(CFG.fpsCap===60&&n0-FP.last<14){requestAnimationFrame(()=>loop(g));return} // 60fps指定: 120Hz画面では1フレームおきに処理
   FP.last=n0;update();draw();FP.ms=FP.ms===undefined?0:FP.ms*.9+(performance.now()-n0)*.1;if(++FP.n>=30){FP.v=Math.round((FP.n-1)*1000/(n0-FP.t0));FP.n=0;FP.t0=n0}else if(FP.n===1)FP.t0=n0;
   if(T()>end){run=false;stopAudio();playUI(false);if(PRAC&&cur){if(PRAC.loop){delete PRAC.seek;start()}else showPractice();return}if(BT&&BT.play){btFinished();return}show(true);return}
-  requestAnimationFrame(loop);
+  requestAnimationFrame(()=>loop(g));
 }
 $('rt').onclick=()=>{if(BT)return;run=false;if(PRAC)delete PRAC.seek;start()};
 $('hm').onclick=()=>{if(BT){btLeave();return}run=false;stopAudio();playUI(false);testMode?showTest():(PRAC&&cur)?showPractice():showSelect()};
@@ -1053,6 +1054,7 @@ const DECO='<i class="dn" style="top:17%;left:11%;transform:rotate(-18deg)"></i>
 function show(fin){
   ov.style.display='flex';ov.className=fin?'result':'title';
   if(fin)return showResult();
+  TITLEN++;setTimeout(titleGate,0);
   const sel=custom
     ?`<p style="font-size:17px">譜面: ${esc(custom.title||'(無題)')} / ${custom.lanes}レーン / BPM ${custom.bpm||custom.tempo[0].bpm}</p><button class="sm" id="demo">デモ譜面に戻す</button>`
     :'';
@@ -1755,7 +1757,7 @@ function start(){
     if(a>=n0)src.start(a);else{const w=n0+.05;src.start(w,(w-a)*PR)}
   }
   if(!ab||(tm&&TC.metro))for(let b=0;B2S(b)<end;b++){const at=song0+B2S(b)/PR;if(at>=ctx.currentTime)beep(barSet.has(b)?990:660,ab?.1:.05,.04,at)}
-  ov.style.display='none';playUI(true);run=true;fit();requestAnimationFrame(loop);
+  ov.style.display='none';playUI(true);run=true;fit();{const g=++LG;requestAnimationFrame(()=>loop(g))}
 }
 // ===== 見た目調整パネル =====
 const PVC={title:'見た目プレビュー',lanes:4,bpm:120,notes:[
@@ -1764,7 +1766,7 @@ const PVC={title:'見た目プレビュー',lanes:4,bpm:120,notes:[
  {type:'trace',beat:5,lane:0},{type:'damage',beat:5,lane:1},{type:'tap',beat:5,lane:2,crit:true},
  {type:'slide',points:[{beat:4.25,lane:3},{beat:6,lane:3}],relays:[5.25]},
  {type:'guide',points:[{beat:5.25,lane:1,width:2},{beat:6.5,lane:1,width:2}]}]};
-const TUNE=[['--','ノーツの色'],['tp','通常タップ','c'],['fl','フリック','c'],['sl','ロング始点・終点','c'],['cr','クリティカル','c'],['tr','トレース','c'],['rl','ひし形(中継点)','c'],['dm','ダメージ','c'],['dmo','ダメージの縁','c'],
+const TUNE=[['--','ノーツの色'],['tp','通常タップ','c'],['fl','フリック','c'],['sl','ロング始点・終点','c'],['cr','クリティカル','c'],['tr','トレース','c'],['rl','ひし形(中継点)','c'],['rlc','ひし形(クリティカル)','c'],['dm','ダメージ','c'],['dmo','ダメージの縁','c'],
  ['--','ノーツの形'],['nh','太さ','r',.06,.3,.005],['ni','左右の余白','r',0,.4,.005],['inner','白い芯の太さ','r',.1,.9,.02],['chs','山形の大きさ','r',.4,2,.05],['cho','山形の縁','r',0,8,.5],
  ['--','レーン'],['bg','背景','c'],['lane','レーン','c'],['lc0','縁1','c'],['lc1','縁2','c'],['lc2','縁3','c'],['lc3','縁4','c'],['bw','縁の太さ','r',0,8,.5],['li','レーン間の隙間','r',0,.3,.005],['judge','判定線','c'],['jw','判定線の太さ','r',1,10,.5],['key','キー文字','c'],['ks','キー文字の大きさ','r',.1,.7,.02],
  ['--','スライド・ガイド'],['bt','帯(上)','c'],['bb','帯(下)','c'],['ba','帯の濃さ','r',.1,1,.05],['bi','帯の左右余白','r',0,.45,.01],['gd','ガイド','c'],['ga','ガイドの濃さ','r',.05,1,.05],
@@ -2436,8 +2438,10 @@ const dsec=()=>`<div class="lab" style="margin-top:18px"><span><b>ダウンロ�
   +(DEV?`<div class="wr" style="margin-top:6px"><b style="min-width:auto">データURL</b><input id="durl" type="text" value="${esc(dataUrl())}" placeholder="公開したCSVのURL" style="width:min(62vw,280px);text-align:left"></div>`:'');
 // ===== PLAYを押したとき: オンラインなら追加データを確認し、あれば「追加データがあります」を出す =====
 let gateBusy=false;
+let TITLEN=0,GATE_PEND=false; // タイトルを開いた回数 / 読み込み中に画面を離れた(戻ってきたら追加データの案内を出す)
+function titleGate(){if(!GATE_PEND)return;GATE_PEND=false;if(!UPD.pending.length||UPD.busy||document.querySelector('.dlg'))return;showDl(null)}
 async function playGate(next){
-  if(gateBusy)return;gateBusy=true;
+  if(gateBusy)return;gateBusy=true;const tn=TITLEN;
   try{
     if(navigator.onLine!==false&&dataUrl()&&!UPD.busy&&Date.now()-UPD.checked>20000){
       const b=$('go');const t0=b&&b.textContent;if(b){b.textContent='読み込み中…';b.disabled=true}
@@ -2446,19 +2450,24 @@ async function playGate(next){
     }
   }catch(e){}
   gateBusy=false;
+  // 読み込み中に設定などへ移っていたら、画面は動かさない(読み込みだけ済ませ、タイトルに戻った時に案内を出す)
+  const gb=$('go');if(TITLEN!==tn||!gb||!gb.isConnected||gb.offsetParent===null){GATE_PEND=true;if(TITLEN!==tn&&gb&&gb.isConnected&&gb.offsetParent!==null)titleGate();return}
   if(!UPD.pending.length||UPD.busy)return next();
+  showDl(next);
+}
+function showDl(next){ // 追加データの案内(next=ダウンロード後・あとで の次の動作。無ければ何もしない)
   const nn=UPD.pending.filter(q=>!STORE.some(r=>r.id===q.id)).length,nu=UPD.pending.length-nn,txt=[nn?'新規'+nn+'曲':'',nu?'更新'+nu+'曲':''].filter(Boolean).join('・');
   const d=document.createElement('div');d.className='dlg';
   d.innerHTML=`<div class="dlc"><b>追加データがあります</b><p>${txt}</p><p id="dlgS"></p><div class="row"><button class="sm on" id="dlgY">ダウンロード</button><button class="sm" id="dlgN">あとで</button></div></div>`;
   document.body.appendChild(d);
-  $('dlgN').onclick=()=>{d.remove();next()};
+  $('dlgN').onclick=()=>{d.remove();next&&next()};
   $('dlgY').onclick=async()=>{
     const y=$('dlgY'),n=$('dlgN');y.disabled=n.disabled=true;
     const iv=setInterval(()=>{const e=$('dlgS');if(e)e.textContent='ダウンロード中 '+(UPD.prog||'')},250);
     try{await downloadPending()}catch(e){}
     clearInterval(iv);
     if(UPD.err||UPD.pending.length){const e=$('dlgS');if(e)e.textContent=UPD.err||'一部をダウンロードできませんでした';y.disabled=n.disabled=false;y.textContent='再試行';return}
-    d.remove();next()};
+    d.remove();next&&next()};
 }
 function bindData(){
   const re=()=>showSet();
@@ -2693,7 +2702,7 @@ function scoreDraw(M,G,vw,vh,dpr,V){
       void b1;
     }else if(vis(k)){
       const y=Y(k,b),col=ncol(nt),ww=nt.w*LW-2*PX,x=X(k,nt.lane)+PX;
-      if(nt.type==='trace'&&!nt.look){rr(x,y-ph*.28,ww,ph*.56,ph*.28,G);G.fillStyle=nt.color||(nt.crit?ST.cr:ST.tr);G.fill();diamond(x+ww/2,y,ph*.62,ST.rl,G)}
+      if(nt.type==='trace'&&!nt.look){rr(x,y-ph*.28,ww,ph*.56,ph*.28,G);G.fillStyle=nt.color||(nt.crit?ST.cr:ST.tr);G.fill();diamond(x+ww/2,y,ph*.62,nt.crit&&!nt.color?ST.rlc:ST.rl,G)}
       else if(nt.type==='damage'){
         const bw=3;rr(x,y-ph/2,ww,ph,ph/2,G);G.fillStyle=ST.dmo;G.fill();
         rr(x+bw,y-ph/2+bw,ww-2*bw,ph-2*bw,(ph-2*bw)/2,G);G.fillStyle=col;G.fill();
