@@ -1,5 +1,5 @@
 {
- "title":"ブリキノダンス_ez",
+ "title":"Buriki no Dance_ez",
  "lanes":4,
  "offset":0.059,
  "tempo":[{"beat":0,"bpm":172}],
@@ -69,7 +69,7 @@
   {"type":"tap","beat":226,"lane":2},
   {"type":"tap","beat":230,"lane":1},
   {"type":"slide","points":[{"beat":234,"lane":2},{"beat":236,"lane":2}]},
-  {"type":"slide","points":[{"beat":238,"lane":1},{"beat":240,"lane":1}],"tail":"tap","tailCrit":true},
+  {"type":"slide","points":[{"beat":238,"lane":1},{"beat":240,"lane":1}],"tailCrit":true},
   {"type":"tap","beat":242,"lane":3},
   {"type":"tap","beat":246,"lane":2},
   {"type":"tap","beat":250,"lane":1},
@@ -108,7 +108,7 @@
   {"type":"tap","beat":334,"lane":1,"crit":true},
   {"type":"slide","points":[{"beat":338,"lane":2},{"beat":340,"lane":2}]},
   {"type":"slide","points":[{"beat":342,"lane":1},{"beat":344,"lane":1}]},
-  {"type":"slide","points":[{"beat":347,"lane":3},{"beat":353,"lane":3}],"tail":"trace"},
+  {"type":"slide","points":[{"beat":346,"lane":3},{"beat":353,"lane":3}],"tail":"trace"},
   {"type":"trace","beat":352.5,"lane":3}
  ]
 }
