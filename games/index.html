@@ -584,9 +584,12 @@ const seDef=k=>SEEMB[k]?'embed':(DEFT[k]||'beep');
 const SEF={tap:1,flick:1.3,trace:.75,crit:1.75,critflick:2.3,crittrace:1.3,dmghit:.5,dmgsafe:1}; // 内蔵音色の高さ倍率(種別で音程を変える)
 let NB=null,NBc=null;
 function noiseBuf(){if(NBc!==ctx){NBc=ctx;NB=ctx.createBuffer(1,ctx.sampleRate*.3|0,ctx.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return NB}
+let SELIM=null,SELc=null;
+function seOut(){if(SELc!==ctx||!SELIM){SELc=ctx;const k=ctx.createDynamicsCompressor();k.threshold.value=-10;k.knee.value=6;k.ratio.value=12;k.attack.value=.001;k.release.value=.1;k.connect(ctx.destination);SELIM=k}return SELIM}
 function playSE(kind,v,at){ // v=0..1 の最終音量
   const c=CFG.seCfg[kind],t=at??ctx.currentTime,out=ctx.createGain();
-  out.gain.value=v;out.connect(ctx.destination);
+  const ab0=c.tone==='custom'?SEBUF[kind]:c.tone==='embed'?SEEMB[kind]:null;
+  out.gain.value=v*(ab0?1.8:2.6);out.connect(seOut()); // 曲(自動で音量を揃えている)に埋もれないよう底上げ+音割れ防止のリミッター
   const ab=c.tone==='custom'?SEBUF[kind]:c.tone==='embed'?SEEMB[kind]:null;
   if(ab){const s=ctx.createBufferSource();s.buffer=ab;s.connect(out);s.start(t);return}
   const f=SEF[kind]||1,tone=c.tone==='custom'||c.tone==='embed'?'beep':c.tone;
@@ -607,7 +610,7 @@ function playSE(kind,v,at){ // v=0..1 の最終音量
 const hcOf=n=>n.pts?n.hc:n.crit; // 判定・SE・色で使う「そのノーツ自身(スライドなら始点)」のクリティカル
 function se(n,force){ // n=ノーツ。force=種別を強制(中継点の粒など)
   if(!CFG.se||!ctx)return;
-  const b=force||(n.type==='flick'?'flick':n.type==='trace'?'trace':'tap');
+  const b=force||(n.kd==='hold'?'tap':n.type==='flick'?'flick':n.type==='trace'?'trace':'tap'); // スライド終点の既定(hold)はタップと同じSE
   const cr=force?n.crit:hcOf(n); // 強制種別(中継点)=スライド全体のcrit / 指定なし=ノーツ自身(スライドなら始点)のcrit
   const k=(force==='dmghit'||force==='dmgsafe')?force:cr?(b==='flick'?'critflick':b==='trace'?'crittrace':'crit'):b;
   const c=CFG.seCfg[k],v=CFG.seVol/100*c.vol/100;
