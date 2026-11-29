@@ -711,7 +711,7 @@ addEventListener('pointerdown',e=>{
   let dn=null,pend=null;const SELB='button,.dc,.tb';
   addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest(SELB);dn=b&&!b.disabled&&(e.pointerType!=='mouse'||e.button===0)?{b,x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId,got:false}:null},true);
   addEventListener('click',()=>{if(dn)dn.got=true;if(pend)pend.got=true},true);
-  addEventListener('pointerup',e=>{const d=dn;if(!d||e.pointerId!==d.id)return;dn=null;pend=d;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>24||performance.now()-d.t>900)return;
+  addEventListener('pointerup',e=>{const d=dn;if(!d||e.pointerId!==d.id)return;dn=null;pend=d;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>48||performance.now()-d.t>900)return;
     setTimeout(()=>{if(pend===d)pend=null;if(!d.got&&d.b.isConnected&&!d.b.disabled)d.b.click()},70)},true);
 }
 const saveBlob=(name,blob)=>{const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},60000)}; // 共有画面を経由せず、そのままダウンロード(URLは長めに保持)
@@ -893,10 +893,11 @@ const ST0={bg:'#000000',lane:'#4d4d4d',lc0:'#22ffff',lc1:'#ffa0ff',lc2:'#ffff99'
  nh:.13,ni:.165,inner:.5,tp:'#10c8ff',fl:'#ff66cc',sl:'#99ff44',cr:'#ffd21a',dm:'#a040ff',dmo:'#ff1010',tr:'#b4ff9a',rl:'#00e68a',rlc:'#f5c000',
  chs:1.05,cho:4,bi:.26,ba:.9,bt:'#a6ffcc',bb:'#99ffbb',gd:'#7cf0b0',ga:.4,sc:'#c8ffff',sw:4,cl:'#f4a09c',cn:'#ffffff',cs:.24,jt:80};
 let ST={...ST0,...(SHC.style||{})};
-function rr(x,y,w,h,r,G=g){r=Math.min(r,w/2,h/2);G.beginPath();G.moveTo(x+r,y);G.arcTo(x+w,y,x+w,y+h,r);G.arcTo(x+w,y+h,x,y+h,r);G.arcTo(x,y+h,x,y,r);G.arcTo(x,y,x+w,y,r);G.closePath()}
+function rr(x,y,w,h,r,G=g){if(w<0){x+=w/2;w=0}if(h<0){y+=h/2;h=0}r=Math.max(0,Math.min(r,w/2,h/2));G.beginPath();G.moveTo(x+r,y);G.arcTo(x+w,y,x+w,y+h,r);G.arcTo(x+w,y+h,x,y+h,r);G.arcTo(x,y+h,x,y,r);G.arcTo(x,y,x+w,y,r);G.closePath()}
 function pill(x,y,ww,col,ph,crit,G=g){ // 色つきの丸いノーツ+白い芯
+  const mw=ph*.5;if(ww<mw){x-=(mw-ww)/2;ww=mw} // 幅1未満で細くなりすぎても最低限の太さで描く
   rr(x,y-ph/2,ww,ph,ph/2,G);G.fillStyle=col;G.fill();
-  const ih=ph*ST.inner;rr(x+ph*.45,y-ih/2,ww-ph*.9,ih,ih/2,G);G.fillStyle='#fff';G.fill();
+  const ih=ph*ST.inner,iw=ww-ph*.9;if(iw>0){rr(x+ph*.45,y-ih/2,iw,ih,ih/2,G);G.fillStyle='#fff';G.fill()}
 }
 function diamond(cx,y,s,col,G=g){
   G.beginPath();G.moveTo(cx,y-s);G.lineTo(cx+s,y);G.lineTo(cx,y+s);G.lineTo(cx-s,y);G.closePath();G.fillStyle=col;G.fill();
@@ -980,7 +981,7 @@ function draw(){
     const y=Y(n,n.t),col=ncol(n);
     let u=1;
     if(n.from!==undefined)u=Math.min(1,Math.max(0,(n.m0-(n.t-t))/(n.m0-n.m1)));
-    const ww=n.w*lw-2*PX,x=ox+(n.from!==undefined?n.from+(n.lane-n.from)*u:n.lane)*lw+PX;
+    let ww=n.w*lw-2*PX,x=ox+(n.from!==undefined?n.from+(n.lane-n.from)*u:n.lane)*lw+PX;if(ww<ph*.5){x-=(ph*.5-ww)/2;ww=ph*.5}
     if(n.pts){
       const t0=n.head?Math.max(n.t,t):n.t,isG=n.type==='guide',tl=n.pts[n.pts.length-1].t;
       const yA=Y(n,t0),yB=Y(n,tl);
@@ -2708,7 +2709,7 @@ function scoreDraw(M,G,vw,vh,dpr,V){
       for(const tm of nt.rl||[]){const bb=S2B(tm),kk=colOf(bb);if(!vis(kk))continue;const q=posAt(nt,tm);diamond(X(kk,q.lo+q.w/2),Y(kk,bb),ph*.5,ST.rl,G)}
       void b1;
     }else if(vis(k)){
-      const y=Y(k,b),col=ncol(nt),ww=nt.w*LW-2*PX,x=X(k,nt.lane)+PX;
+      const y=Y(k,b),col=ncol(nt);let ww=nt.w*LW-2*PX,x=X(k,nt.lane)+PX;if(ww<ph*.5){x-=(ph*.5-ww)/2;ww=ph*.5}
       if(nt.type==='trace'&&!nt.look){rr(x,y-ph*.28,ww,ph*.56,ph*.28,G);G.fillStyle=nt.color||(nt.crit?ST.cr:ST.tr);G.fill();diamond(x+ww/2,y,ph*.62,nt.crit&&!nt.color?ST.rlc:ST.rl,G)}
       else if(nt.type==='damage'){
         const bw=3;rr(x,y-ph/2,ww,ph,ph/2,G);G.fillStyle=ST.dmo;G.fill();
