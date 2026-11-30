@@ -927,7 +927,7 @@ function visList(t,Y,h,ph,scr){ // 画面の近くにあるノーツだけを数
   return VIS.list;
 }
 const SIM={src:null,g:[]},FP={n:0,t0:0,v:0,last:0};
-const comboGrad=(k,y0,y1)=>{const q=g.createLinearGradient(0,y0,0,y1),c=k==='ap'?['#8fd2ff','#9fa8ff','#b88cf2']:['#f070c0','#f08aa0','#f2a070'];q.addColorStop(0,c[0]);q.addColorStop(.5,c[1]);q.addColorStop(1,c[2]);return q};
+const comboGrad=(k,y0,y1)=>{const q=g.createLinearGradient(0,y0,0,y1),c=k==='ap'?['#8fd2ff','#9fa8ff','#b88cf2']:k==='ag'?['#fff0b8','#b8e890','#86e08a']:['#f070c0','#f08aa0','#f2a070'];q.addColorStop(0,c[0]);q.addColorStop(.5,c[1]);q.addColorStop(1,c[2]);return q};
 function draw(){
   const w=cv.clientWidth,h=cv.clientHeight,jy=h*CFG.judgeY,GM=geom(w),lw=GM.lp,ox=GM.ox,rp=GM.rp,lw0=w/L,K=1,t=T(),IN=GM.IN,PX=GM.PX,BX=GM.BX,ph=Math.max(10,Math.min(rp*ST.nh,70)),LC=[ST.lc0,ST.lc1,ST.lc2,ST.lc3];
   const scr=CFG.scroll*(PRAC&&PRAC.keep&&cur?PR:1); // 練習で「落下速度を変えない」のとき、曲の速度に合わせて見える範囲を伸縮
@@ -1030,15 +1030,15 @@ function draw(){
       g.strokeText(lastFL,w/2,cy-sz*.95);g.fillText(lastFL,w/2,cy-sz*.95);g.restore()}}
   const ls=Math.max(14*K,lw0*.11),ns=Math.max(28*K,lw0*ST.cs);
   g.font=`${ls}px AmatSerif,Georgia,serif`;g.fillStyle=ST.cl;g.fillText('COMBO',w/2,cy+ls*1.8);
-  const fx=CFG.comboFx&&!pv&&brk===0?(nonP===0?'ap':'fc'):null,by=cy+ls*1.8+ns*.95; // AP継続=青紫 / フルコン継続=ピンク〜オレンジ
+  const fx=CFG.comboFx&&!pv&&brk===0?(nonP===0?'ap':!(cnt.good>0)?'ag':'fc'):null,by=cy+ls*1.8+ns*.95; // AP継続=青紫 / オールグレート継続=金〜緑 / フルコン継続=ピンク〜オレンジ
   g.font=`${ns}px AmatSerif,Georgia,serif`;g.fillStyle=fx?comboGrad(fx,by-ns*.75,by):ST.cn;g.fillText(combo,w/2,by);g.fillStyle=ST.cn;
   if(CFG.showScore){g.font=`${14*K}px AmatSans,system-ui`;g.fillText('SCORE '+(CFG.scoreMode==='sub'?Math.max(0,Math.round(1e6-lostS+bonusNow())):Math.floor(score)),w/2,22*K)}
   if(BT&&BT.play&&CFG.btPts)btHud(w,h);
   if(CFG.fps){g.font='12px AmatSans,system-ui';g.textAlign='left';g.fillStyle='#fff';g.fillText(FP.v+' fps',6,h-8);g.textAlign='center'}
   if(t>end-2){ // 終了演出: ALL PERFECT / FULL COMBO / Live Clear
-    const fc=brk===0,ap=fc&&nonP===0,yy=h*.45;g.globalAlpha=Math.min(1,(t-(end-2))/.5);
+    const fc=brk===0,ap=fc&&nonP===0,ag=fc&&!ap&&!(cnt.good>0),yy=h*.45;g.globalAlpha=Math.min(1,(t-(end-2))/.5);
     g.font=`${ap||fc?'italic 800 ':''}${Math.min(w*(ap||fc?.1:.14),(ap||fc?64:90)*K)}px AmatSans,system-ui`;
-    g.fillStyle=ap||fc?comboGrad(ap?'ap':'fc',yy-50,yy+6):'#fff';g.fillText(ap?'ALL PERFECT':fc?'FULL COMBO':'Live Clear',w/2,yy);g.globalAlpha=1}
+    g.fillStyle=ap||fc?comboGrad(ap?'ap':ag?'ag':'fc',yy-50,yy+6):'#fff';g.fillText(ap?'ALL PERFECT':ag?'ALL GREAT':fc?'FULL COMBO':'Live Clear',w/2,yy);g.globalAlpha=1}
 }
 const seekBtn=(id,txt,dt,side)=>{const b=document.createElement('button');b.id=id;b.textContent=txt;b.style.cssText=`position:fixed;top:50%;${side}:max(6px,env(safe-area-inset-${side}));transform:translateY(-50%);width:58px;height:58px;border-radius:50%;border:2px solid #fff;background:rgba(40,80,160,.55);color:#fff;font:700 15px AmatSans,system-ui;z-index:6;display:none;touch-action:manipulation`;
   b.onpointerdown=e=>e.stopPropagation();
@@ -2641,9 +2641,10 @@ function chartStats(c){
   for(const d of c.notes){const o=by[d.type]||(by[d.type]={n:0,c:0});if(d.crit)o.c++;else o.n++}
   const ns=compile(c),combo=countJudge(ns),len=Math.max(0,end-3),bins=[],B=2;
   for(const n of ns){if(!n.pts||n.type==='guide')continue;n.ticks.forEach((_,i)=>{const k=n.tsfx[i]?'relay':'tick',o=by[k]||(by[k]={n:0,c:0});if(n.crit)o.c++;else o.n++})} // 中継点と、帯の途中の判定
-  for(const n of ns){if(n.type==='guide'||n.type==='damage')continue;const i=Math.max(0,Math.floor(n.t/B));bins[i]=(bins[i]||0)+1}
-  const nb=Math.max(1,Math.ceil(len/B)),dens=Array.from({length:nb},(_,i)=>(bins[i]||0)/B);
-  return {by,bpms:[...bpms],combo,len,dens,lanes:c.lanes,soflan:!!((c.scroll&&c.scroll.length>1)||(c.layers&&Object.keys(c.layers).length)),total:c.notes.filter(d=>d.type!=='guide').length};
+  const bk=[[],[],[]]; // 水色=タップ / ピンク=フリック / 緑=指を押しっぱなしで判定(ロング・スライド・トレース)
+  for(const n of ns){if(n.type==='guide'||n.type==='damage')continue;const i=Math.max(0,Math.floor(n.t/B)),k=n.type==='flick'?1:(n.pts||n.type==='trace'||n.type==='long'||n.type==='slide')?2:0;bins[i]=(bins[i]||0)+1;bk[k][i]=(bk[k][i]||0)+1}
+  const nb=Math.max(1,Math.ceil(len/B)),dens=Array.from({length:nb},(_,i)=>(bins[i]||0)/B),dk=bk.map(a=>Array.from({length:nb},(_,i)=>(a[i]||0)/B));
+  return {by,bpms:[...bpms],combo,len,dens,dk,lanes:c.lanes,soflan:!!((c.scroll&&c.scroll.length>1)||(c.layers&&Object.keys(c.layers).length)),total:c.notes.filter(d=>d.type!=='guide').length};
 }
 
 // 譜面一覧: ゲーム本編と同じ見た目で、小節を下→上に積み列を左→右に並べる。ピンチ/ホイール/ドラッグで拡大縮小・移動できる(枠の大きさは固定)
@@ -2775,14 +2776,16 @@ function showArchive(){
     if(!st)h+='<p>この譜面は読み込めませんでした。</p>';
     else if(AR.view==='score')h+='</div><div style="font-size:13px;color:#557;margin-bottom:4px">2本指で拡大縮小 / ドラッグで移動(PCはホイールで拡大縮小) <button class="sm" id="arF" style="font-size:13px;padding:2px 10px">全体</button> <button class="sm" id="arZi" style="font-size:13px;padding:2px 10px">＋</button> <button class="sm" id="arZo" style="font-size:13px;padding:2px 10px">－</button> <button class="sm" id="arImg" style="font-size:13px;padding:2px 10px">画像で保存</button></div><div id="arW" style="width:94vw;height:62vh;background:#000;border-radius:6px;margin:0 auto;overflow:hidden"><canvas id="arCv" style="display:block;width:100%;height:100%"></canvas></div><div>';
     else{
-      const mx=Math.max(1,...st.dens),W=560,H=70,bw=W/st.dens.length;
-      const bars=st.dens.map((v,i)=>`<rect x="${(i*bw).toFixed(1)}" y="${(H-v/mx*H).toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${(v/mx*H).toFixed(1)}" fill="#4a7cff"/>`).join('');
+      const mx=Math.max(1,...st.dens),YM=20,W=560,H=160,PL=26,GW=W-PL,bw=GW/st.dens.length,COL=['#10c8ff','#ff66cc','#66cc33']; // 縦軸は全譜面で 0〜20個/秒 に固定
+      let bars='';
+      for(let v=0;v<=YM;v+=5){const y=H-v/YM*H;bars+=`<line x1="${PL}" x2="${W}" y1="${y}" y2="${y}" stroke="#c4cbe8" stroke-width="1"/><text x="${PL-4}" y="${y+4}" font-size="11" text-anchor="end" fill="#557">${v}</text>`}
+      st.dens.forEach((_,i)=>{let y=H;st.dk.forEach((a,k)=>{const hh=Math.min(a[i]/YM*H,y);if(hh<=0)return;y-=hh;bars+=`<rect x="${(PL+i*bw).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${hh.toFixed(1)}" fill="${COL[k]}"/>`})});
       const mm=t=>Math.floor(t/60)+':'+String(Math.round(t%60)).padStart(2,'0');
-      let ticks='';for(let t=0;t<=st.len+.01;t+=10){const x=Math.min(W-1,t/2*bw);ticks+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="0" y2="${H+3}" stroke="#9aa6d8" stroke-width="1" stroke-dasharray="2 3"/><text x="${Math.max(14,Math.min(W-14,x)).toFixed(1)}" y="${H+15}" font-size="11" text-anchor="middle" fill="#557">${mm(t)}</text>`}
+      let ticks='';for(let t=0;t<=st.len+.01;t+=10){const x=PL+Math.min(GW-1,t/2*bw);ticks+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="0" y2="${H+3}" stroke="#9aa6d8" stroke-width="1" stroke-dasharray="2 3"/><text x="${Math.max(PL+8,Math.min(W-14,x)).toFixed(1)}" y="${H+15}" font-size="11" text-anchor="middle" fill="#557">${mm(t)}</text>`}
       const rows=[['難易度 / 定数',`${DNAME[AR.diff]} / ${s.lv[AR.diff]}`],['BPM',st.bpms.join(' → ')],['レーン数',st.lanes],['長さ',mm(st.len)],['総コンボ(判定数)',st.combo],['ノーツ定義数',st.total],['ソフラン',st.soflan?'あり':'なし'],['最大密度',mx.toFixed(1)+' 個/秒'],['平均密度',(st.combo/Math.max(1,st.len)).toFixed(2)+' 個/秒']];
       h+='<table style="width:100%;border-collapse:collapse;font-size:15px">'+rows.map(r=>`<tr><td style="padding:3px 8px;border-bottom:1px solid #ccd;color:#557">${r[0]}</td><td style="padding:3px 8px;border-bottom:1px solid #ccd;text-align:right;font-weight:700">${esc(r[1])}</td></tr>`).join('')+'</table>'
         +'<div style="margin:12px 0 4px;font-size:13px;color:#557">種類別ノーツ数</div><table style="width:100%;border-collapse:collapse;font-size:15px;text-align:right"><tr style="color:#557;font-size:13px"><th style="text-align:left;padding:3px 8px">種類</th><th>通常</th><th>クリティカル</th><th>計</th></tr>'+['tap','flick','trace','long','slide','relay','tick','damage'].filter(k=>st.by[k]).map(k=>{const o=st.by[k];return `<tr><td style="text-align:left;padding:3px 8px;border-top:1px solid #ccd">${k==='relay'?'中継点':k==='tick'?'中間判定':TNAME[k]}</td><td style="border-top:1px solid #ccd">${o.n}</td><td style="border-top:1px solid #ccd">${o.c}</td><td style="border-top:1px solid #ccd;font-weight:700;padding-right:8px">${o.n+o.c}</td></tr>`}).join('')+'</table>'
-        +`<div style="margin:10px 0 2px;font-size:13px;color:#557">ノーツ密度(2秒ごと)</div><svg viewBox="0 0 ${W} ${H+18}" style="width:100%;height:98px;background:#eef2ff;border-radius:6px">${bars}${ticks}</svg>`
+        +`<div style="margin:10px 0 2px;font-size:13px;color:#557">ノーツ密度(2秒ごと・個/秒・縦軸は0〜20で固定)　<span style="color:#10c8ff">■</span>タップ <span style="color:#ff66cc">■</span>フリック <span style="color:#66cc33">■</span>押しっぱなし</div><svg viewBox="0 -8 ${W} ${H+26}" style="width:100%;height:auto;background:#eef2ff;border-radius:6px">${bars}${ticks}</svg>`
         +'<div class="row" style="margin-top:10px"><button class="sm" id="arJ">JSONを'+(AR.json?'隠す':'見る')+'</button><button class="sm" id="arC">JSONをコピー</button><button class="sm" id="arD">JSONをダウンロード</button></div>'
         +(AR.json?`<pre style="text-align:left;max-height:260px;overflow:auto;background:#fff;border:1px solid #ccd;padding:8px;font-size:12px;white-space:pre-wrap;word-break:break-all">${esc(JSON.stringify(c).slice(0,20000))}${JSON.stringify(c).length>20000?'\n…(長いので先頭のみ表示。全体はコピーで)':''}</pre>`:'');
     }
