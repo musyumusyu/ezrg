@@ -995,11 +995,13 @@ function draw(){
         const a=n.pts[i],b=n.pts[i+1],s1=Math.max(a.t,t0);if(b.t<=s1)continue;
         const ya=Y(n,s1),yb=Y(n,b.t);if(Math.min(ya,yb)>h+ph*2||Math.max(ya,yb)<-ph*2)continue;
         const Ls=[],Rs=[],N=(a.lane===b.lane&&a.w===b.w)?1:24; // まっすぐな帯は上下2点だけでよい
-        for(let k=0;k<=N;k++){const tm=s1+(b.t-s1)*k/N,q=posAt(n,tm),yy=Y(n,tm);const bx=Math.min(BX,q.w*lw*.25);Ls.push([ox+q.lo*lw+bx,yy]);Rs.push([ox+(q.lo+q.w)*lw-bx,yy])} // 細い帯は内側の余白を幅の1/4までに(幅が負になってねじれないように)
+        for(let k=0;k<=N;k++){const tm=s1+(b.t-s1)*k/N,q=posAt(n,tm),yy=Y(n,tm);Ls.push([ox+q.lo*lw+lw*.155,yy]);Rs.push([ox+(q.lo+q.w)*lw-lw*.155,yy])} // 帯の左右の余白は譜面エディタと同じ レーン幅×0.155
         g.fillStyle=a.col||n.bc||(isG?(n.color||ST.gd):(n.color||bg));g.beginPath();
-        Ls.forEach((p,k)=>k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
-        Rs.reverse().forEach(p=>g.lineTo(p[0],p[1]));
-        g.closePath();g.fill();
+        for(let k=0;k<Ls.length-1;k++){ // 隣り合う2点の間を1枚の四角にし、向きをそろえて1回で塗る(エディタと同じ。極細の帯がねじれない)
+          const q=[Ls[k],Ls[k+1],Rs[k+1],Rs[k]];let ar=0;for(let j=0;j<4;j++){const p0=q[j],p1=q[(j+1)%4];ar+=p0[0]*p1[1]-p1[0]*p0[1]}
+          if(Math.abs(ar)<1e-6)continue;if(ar<0)q.reverse();
+          g.moveTo(q[0][0],q[0][1]);for(let j=1;j<4;j++)g.lineTo(q[j][0],q[j][1]);g.closePath()}
+        g.fill();
       }
       g.globalAlpha=1;continue}
       if(n.hrect){const q0=posAt(n,t0);pill(ox+q0.lo*lw+PX,Y(n,t0),q0.w*lw-2*PX,n.hcol||n.color||(n.hc?ST.cr:ST.sl),ph,n.hc)}
@@ -2727,7 +2729,7 @@ function scoreDraw(M,G,vw,vh,dpr,V){
           if(!vis(kk)){flush();continue}
           if(grp&&(grp.k!==kk||grp.col!==col)){const lp=grp.L[grp.L.length-1];flush();void lp}
           const p1=posAt(nt,B2S(s0)),p2=posAt(nt,B2S(e));
-          const b1=Math.min(BX,p1.w*LW*.25),b2=Math.min(BX,p2.w*LW*.25);
+          const b1=LW*.155,b2=b1;
           if(!grp)grp={k:kk,col,L:[[X(kk,p1.lo)+b1,Y(kk,s0)]],R:[[X(kk,p1.lo+p1.w)-b1,Y(kk,s0)]]};
           grp.L.push([X(kk,p2.lo)+b2,Y(kk,e)]);grp.R.push([X(kk,p2.lo+p2.w)-b2,Y(kk,e)]);
         }
