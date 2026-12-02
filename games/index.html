@@ -166,7 +166,7 @@ button{font:inherit;cursor:pointer}
 #zar{transition:background .4s}
 #zr.ni *{transition:none!important}
 .dc{position:absolute;width:56px;height:56px;border-radius:50%;border:2px solid #666;color:#222;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .5s cubic-bezier(.25,.8,.25,1),opacity .3s}
-#zr .dc,#zr .jk{pointer-events:auto}
+#zr .dc,#zr .jk,#zr .lvc{pointer-events:auto;cursor:pointer}
 .dc.on{border:4px solid #fff;box-shadow:0 0 0 3px #f2d200,0 0 12px #fff;z-index:2}.dc.na{opacity:.38}
 .lvc{left:728px;top:461px;width:94px;height:94px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#6ffcff,#10c4ea);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;border:3px solid #fff}
 .lvc small{font-size:20px}.lvc b{font-size:46px;font-weight:500}
@@ -540,7 +540,8 @@ function compile(c){
     lastBeat=Math.max(lastBeat,(d.type==='slide'||d.type==='guide')?d.points[d.points.length-1].beat:d.beat+(d.len||0));
     if(d.type==='long'||d.type==='slide'||d.type==='guide'){
       const ps=d.type==='long'?[{beat:d.beat,lane:d.lane,width:d.width||1},{beat:d.beat+d.len,lane:d.lane,width:d.width||1}]:d.points;
-      n.pts=ps.map(p=>({t:B2S(p.beat),lane:p.lane,w:p.width||1,curve:p.curve||d.curve,col:p.color}));
+      n.bc=d.bandColor; // 帯だけの色(始点・終点・中継点の色は color のまま)
+      n.pts=ps.map(p=>({t:B2S(p.beat),lane:p.lane,w:p.width||1,curve:p.curve||d.curve,col:p.bandColor||p.color}));
       n.t=n.pts[0].t;n.lane=n.pts[0].lane;n.w=n.pts[0].w;
       n.len=n.pts[n.pts.length-1].t-n.t;n.ti=0;n.ticks=[];
       const b0=ps[0].beat,b1=ps[ps.length-1].beat;
@@ -992,7 +993,7 @@ function draw(){
         const ya=Y(n,s1),yb=Y(n,b.t);if(Math.min(ya,yb)>h+ph*2||Math.max(ya,yb)<-ph*2)continue;
         const Ls=[],Rs=[],N=(a.lane===b.lane&&a.w===b.w)?1:24; // まっすぐな帯は上下2点だけでよい
         for(let k=0;k<=N;k++){const tm=s1+(b.t-s1)*k/N,q=posAt(n,tm),yy=Y(n,tm);Ls.push([ox+q.lo*lw+BX,yy]);Rs.push([ox+(q.lo+q.w)*lw-BX,yy])}
-        g.fillStyle=a.col||(isG?(n.color||ST.gd):(n.color||bg));g.beginPath();
+        g.fillStyle=a.col||n.bc||(isG?(n.color||ST.gd):(n.color||bg));g.beginPath();
         Ls.forEach((p,k)=>k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
         Rs.reverse().forEach(p=>g.lineTo(p[0],p[1]));
         g.closePath();g.fill();
@@ -2275,7 +2276,7 @@ function parseSheet(text){
   const hd=rows[hi].map(nh),find=names=>{for(const n of names){const i=hd.indexOf(nh(n));if(i>=0)return i}return -1};
   const ci={};for(const k in COLS)ci[k]=find(COLS[k]);
   if(ci.id<0||ci.title<0)throw Error('シートに id と title の列が見つかりません(1行目は見出し)');
-  const dc={};for(const [k,nm] of DIFFS)dc[k]={lv:find([k+'_lv',k+'定数',k+'譜面定数',nm+'_lv',nm+'定数']),ch:find([k+'_chart',k+'譜面',k+'_json',k+'_url',nm+'_chart'])};
+  const dc={};for(const [k,nm] of DIFFS)dc[k]={lv:find([k+'_lv',k+'定数',k+'譜面定数',nm+'_lv',nm+'定数']),ch:find([k+'_chart',k+'譜面',k+'_json',k+'_url',nm+'_chart']),hx:find([k+'_hex',k+'_hexagon',k+'ヘキサゴン',k+'ヘキサ',nm+'_hex'])};
   const songs=[],dels=[],warn=[],seen=new Set(),get=(r,k)=>ci[k]>=0?String(r[ci[k]]??'').trim():'',abs=u=>new URL(u,location.href).href;
   rows.slice(hi+1).forEach((r,ri)=>{
     const id=get(r,'id'),title=get(r,'title');
@@ -2287,6 +2288,8 @@ function parseSheet(text){
     const meta={title,yomi:get(r,'yomi')||title,tags:get(r,'tags').split(/[\/|｜、]/).map(x=>x.trim()).filter(Boolean),bpm:parseFloat(get(r,'bpm'))||120,designer:get(r,'designer')||'---',hue:[h,(h+60)%360],pv:isFinite(h1)||isFinite(h2)?[isFinite(h1)?h1:null,isFinite(h2)?h2:null]:null,lv:{},order:ri,hide:YES(get(r,'hide')),ver:get(r,'ver'),jz:clampNum(get(r,'jzoom'),.5,4,1),jx:clampNum(get(r,'jx'),-50,50,0),jy:clampNum(get(r,'jy'),-50,50,0)};
     const chartUrls={};
     for(const [k,nm] of DIFFS){
+      const hr=dc[k].hx>=0?String(r[dc[k].hx]??'').replace(/\D/g,''):''; // 6桁(H A B C D S)。先頭の0が消えて桁が足りないときは0で埋める
+      if(hr){if(hr.length>6)warn.push(`${title} ${nm}: ヘキサゴンは6桁の数字で指定してください`);else(meta.hex||(meta.hex={}))[k]=hr.padStart(6,'0')}
       const raw=dc[k].lv>=0?String(r[dc[k].lv]??'').trim():'';if(raw==='')continue;
       const lv=parseFloat(raw);if(!isFinite(lv)||lv<0){warn.push(`${title} ${nm}: 譜面定数が数値ではありません`);continue}
       const url=dc[k].ch>=0?String(r[dc[k].ch]??'').trim():'';
@@ -2331,7 +2334,7 @@ async function fetchJacket(url){ // ジャケットを取得し長辺768px以内
   }catch(e){return undefined}
 }
 function rebuildSongs(){ // ダウンロード曲があればそれを選曲に出す(デモ曲は開発者モードのときだけ末尾に残す)
-  const dl=STORE.filter(r=>!r.hide).slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(r=>({id:r.id,title:r.title,yomi:r.yomi,tags:r.tags,bpm:r.bpm,designer:r.designer,hue:r.hue,pv:r.pv,lv:r.lv,jacket:jacketSrc(r),jz:r.jz,jx:r.jx,jy:r.jy,impl:Object.values(r.lv).some(v=>v>0)?undefined:false,store:true,data:{charts:r.charts}}));
+  const dl=STORE.filter(r=>!r.hide).slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(r=>({id:r.id,title:r.title,yomi:r.yomi,tags:r.tags,bpm:r.bpm,designer:r.designer,hue:r.hue,pv:r.pv,lv:r.lv,jacket:jacketSrc(r),jz:r.jz,jx:r.jx,jy:r.jy,hex:r.hex,impl:Object.values(r.lv).some(v=>v>0)?undefined:false,store:true,data:{charts:r.charts}}));
   SONGS.length=0;SONGS.push(...(dl.length?[]:DEMO_SONGS),...dl,...(dl.length&&DEV?DEMO_SONGS:[]));
   infoC.clear();
 }
@@ -2636,6 +2639,16 @@ setInterval(()=>{if(PV.id&&((ov.className!=='sel'&&!PV.keep)||ov.style.display==
 
 // ---- 譜面データ: ダウンロード済みの曲・難易度ごとに譜面データの中身を見る
 const AR={id:null,diff:null,json:false,view:'data',per:4};
+// ヘキサゴンレート: シートの <難易度>_hex 列に6桁の数字(H A B C D S の順、各0〜9)を書く
+const HEXN=['H','A','B','C','D','S'];
+function hexSvg(v){
+  const R=72,cx=110,cy=108,P=(i,r)=>[cx+r*Math.cos((-90+i*60)*Math.PI/180),cy+r*Math.sin((-90+i*60)*Math.PI/180)];
+  let o='';for(let k=3;k<=9;k+=3)o+=`<polygon points="${[0,1,2,3,4,5].map(i=>P(i,R*k/9).join(',')).join(' ')}" fill="none" stroke="${k===9?'#8892c8':'#c4cbe8'}" stroke-width="1"/>`;
+  for(let i=0;i<6;i++)o+=`<line x1="${cx}" y1="${cy}" x2="${P(i,R)[0].toFixed(1)}" y2="${P(i,R)[1].toFixed(1)}" stroke="#c4cbe8"/>`;
+  o+=`<polygon points="${v.map((x,i)=>P(i,R*x/9).map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="rgba(16,200,255,.35)" stroke="#10a8e0" stroke-width="2"/>`;
+  v.forEach((x,i)=>{const [lx,ly]=P(i,R+17);o+=`<text x="${lx.toFixed(1)}" y="${(ly-1).toFixed(1)}" font-size="14" font-weight="700" text-anchor="middle" fill="#14166e">${HEXN[i]}</text><text x="${lx.toFixed(1)}" y="${(ly+12).toFixed(1)}" font-size="12" text-anchor="middle" fill="#e0208a">${x}</text>`});
+  return `<svg viewBox="0 0 220 214" style="width:230px;max-width:100%;height:auto;display:block;margin:0 auto">${o}</svg>`;
+}
 function chartStats(c){
   const by={},bpms=new Set((c.tempo||[{bpm:c.bpm}]).map(x=>x.bpm));
   for(const d of c.notes){const o=by[d.type]||(by[d.type]={n:0,c:0});if(d.crit)o.c++;else o.n++}
@@ -2695,7 +2708,7 @@ function scoreDraw(M,G,vw,vh,dpr,V){
       const flush=()=>{if(!grp||grp.L.length<2){grp=null;return}
         G.fillStyle=grp.col;G.beginPath();grp.L.forEach((p,m)=>m?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1]));for(let m=grp.R.length-1;m>=0;m--)G.lineTo(grp.R[m][0],grp.R[m][1]);G.closePath();G.fill();grp=null};
       for(let i=0;i<nt.pts.length-1;i++){ // 同じ列・同じ色は1つの多角形として塗る(分割線や重なりの縞が出ないように)
-        const a=nt.pts[i],q=nt.pts[i+1],ba=S2B(a.t),bq=S2B(q.t),col=a.col||(isG?(nt.color||ST.gd):(nt.color||bg));
+        const a=nt.pts[i],q=nt.pts[i+1],ba=S2B(a.t),bq=S2B(q.t),col=a.col||nt.bc||(isG?(nt.color||ST.gd):(nt.color||bg));
         for(let s0=ba;s0<bq-1e-9;s0+=.1){const e=Math.min(bq,s0+.1),kk=colOf((s0+e)/2);
           if(!vis(kk)){flush();continue}
           if(grp&&(grp.k!==kk||grp.col!==col)){const lp=grp.L[grp.L.length-1];flush();void lp}
@@ -2776,7 +2789,7 @@ function showArchive(){
     if(!st)h+='<p>この譜面は読み込めませんでした。</p>';
     else if(AR.view==='score')h+='</div><div style="font-size:13px;color:#557;margin-bottom:4px">2本指で拡大縮小 / ドラッグで移動(PCはホイールで拡大縮小) <button class="sm" id="arF" style="font-size:13px;padding:2px 10px">全体</button> <button class="sm" id="arZi" style="font-size:13px;padding:2px 10px">＋</button> <button class="sm" id="arZo" style="font-size:13px;padding:2px 10px">－</button> <button class="sm" id="arImg" style="font-size:13px;padding:2px 10px">画像で保存</button></div><div id="arW" style="width:94vw;height:62vh;background:#000;border-radius:6px;margin:0 auto;overflow:hidden"><canvas id="arCv" style="display:block;width:100%;height:100%"></canvas></div><div>';
     else{
-      const mx=Math.max(1,...st.dens),YM=20,W=560,H=160,PL=26,GW=W-PL,bw=GW/st.dens.length,COL=['#10c8ff','#ff66cc','#66cc33']; // 縦軸は全譜面で 0〜20個/秒 に固定
+      const hx=s.hex&&s.hex[AR.diff]?[...s.hex[AR.diff]].map(Number):null,mx=Math.max(1,...st.dens),YM=20,W=560,H=160,PL=26,GW=W-PL,bw=GW/st.dens.length,COL=['#10c8ff','#ff66cc','#66cc33']; // 縦軸は全譜面で 0〜20個/秒 に固定
       let bars='';
       for(let v=0;v<=YM;v+=5){const y=H-v/YM*H;bars+=`<line x1="${PL}" x2="${W}" y1="${y}" y2="${y}" stroke="#c4cbe8" stroke-width="1"/><text x="${PL-4}" y="${y+4}" font-size="11" text-anchor="end" fill="#557">${v}</text>`}
       st.dens.forEach((_,i)=>{let y=H;st.dk.forEach((a,k)=>{const hh=Math.min(a[i]/YM*H,y);if(hh<=0)return;y-=hh;bars+=`<rect x="${(PL+i*bw).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${hh.toFixed(1)}" fill="${COL[k]}"/>`})});
@@ -2785,6 +2798,7 @@ function showArchive(){
       const rows=[['難易度 / 定数',`${DNAME[AR.diff]} / ${s.lv[AR.diff]}`],['BPM',st.bpms.join(' → ')],['レーン数',st.lanes],['長さ',mm(st.len)],['総コンボ(判定数)',st.combo],['ノーツ定義数',st.total],['ソフラン',st.soflan?'あり':'なし'],['最大密度',mx.toFixed(1)+' 個/秒'],['平均密度',(st.combo/Math.max(1,st.len)).toFixed(2)+' 個/秒']];
       h+='<table style="width:100%;border-collapse:collapse;font-size:15px">'+rows.map(r=>`<tr><td style="padding:3px 8px;border-bottom:1px solid #ccd;color:#557">${r[0]}</td><td style="padding:3px 8px;border-bottom:1px solid #ccd;text-align:right;font-weight:700">${esc(r[1])}</td></tr>`).join('')+'</table>'
         +'<div style="margin:12px 0 4px;font-size:13px;color:#557">種類別ノーツ数</div><table style="width:100%;border-collapse:collapse;font-size:15px;text-align:right"><tr style="color:#557;font-size:13px"><th style="text-align:left;padding:3px 8px">種類</th><th>通常</th><th>クリティカル</th><th>計</th></tr>'+['tap','flick','trace','long','slide','relay','tick','damage'].filter(k=>st.by[k]).map(k=>{const o=st.by[k];return `<tr><td style="text-align:left;padding:3px 8px;border-top:1px solid #ccd">${k==='relay'?'中継点':k==='tick'?'中間判定':TNAME[k]}</td><td style="border-top:1px solid #ccd">${o.n}</td><td style="border-top:1px solid #ccd">${o.c}</td><td style="border-top:1px solid #ccd;font-weight:700;padding-right:8px">${o.n+o.c}</td></tr>`}).join('')+'</table>'
+        +`<div style="margin:12px 0 2px;font-size:13px;color:#557">ヘキサゴンレート</div>${hx?hexSvg(hx):'<div style="font-size:13px;color:#889;text-align:center;margin:6px 0">未設定(シートの '+AR.diff+'_hex 列に6桁の数字)</div>'}`
         +`<div style="margin:10px 0 2px;font-size:13px;color:#557">ノーツ密度</div><svg viewBox="0 -8 ${W} ${H+26}" style="width:100%;height:auto;background:#eef2ff;border-radius:6px">${bars}${ticks}</svg><div style="margin-top:4px;font-size:13px;color:#557;text-align:center"><span style="color:#10c8ff">■</span>タップ　<span style="color:#ff66cc">■</span>フリック　<span style="color:#66cc33">■</span>ホールド</div>`
         +'<div class="row" style="margin-top:10px"><button class="sm" id="arJ">JSONを'+(AR.json?'隠す':'見る')+'</button><button class="sm" id="arC">JSONをコピー</button><button class="sm" id="arD">JSONをダウンロード</button></div>'
         +(AR.json?`<pre style="text-align:left;max-height:260px;overflow:auto;background:#fff;border:1px solid #ccd;padding:8px;font-size:12px;white-space:pre-wrap;word-break:break-all">${esc(JSON.stringify(c).slice(0,20000))}${JSON.stringify(c).length>20000?'\n…(長いので先頭のみ表示。全体はコピーで)':''}</pre>`:'');
@@ -2860,7 +2874,7 @@ function ringInit(){ // 右パネルは1度だけ作って、選曲のたびに�
 function updateRing(s){
   const zr=$('zr'),dsel=SS.diff,lv=s?s.lv[dsel]:0; // 譜面の無い難易度でも、選んだ難易度へリングを回す
   zr.style.setProperty('--dc',DCOL[dsel]);
-  const jk=$('zjk');jk.style.display=$('zar').style.display=s?'':'none';jk.style.cursor='pointer';jk.onclick=()=>$('zst').click(); // ジャケットをタップしてもStart
+  const jk=$('zjk');jk.style.display=$('zar').style.display=s?'':'none';jk.style.cursor='pointer';jk.onclick=()=>$('zst').click();$('zlc').onclick=()=>$('zst').click(); // ジャケット・レベルの丸をタップしてもStart
   if(s){const [h0,h1]=s.hue;jk.style.background=`linear-gradient(135deg,hsl(${h0} 85% 68%),hsl(${h1} 85% 74%))`;jk.innerHTML=s.jacket?`<img class="jimg" src="${s.jacket}" alt="" draggable="false" style="object-position:${50+(s.jx||0)}% ${50+(s.jy||0)}%;transform:scale(${s.jz||1})">`:`<i>♪</i><span>${esc(s.title)}</span>`}
   jk.insertAdjacentHTML('beforeend','<div class="lamps">'+DIFFS.map(([k,nm])=>{const L=!hasChart(s,k)?'x':LAMP_N[clrLv(s,k)];return `<i class="lp lp-${L}" title="${nm}: ${L==='x'?'未実装':LAMP_T[clrLv(s,k)]}"></i>`}).join('')+'</div>');
   let rot=-90-DANG[dsel];
@@ -2889,8 +2903,8 @@ function renderSel(){
     const [x,y,w,hh]=ROWPOS[d],dd=SS.diff,lv=t.lv[dd],inf=songInfo(t,dd),nc=!hasChart(t,dd);
     const mx=d?32:46,fs=Math.max(20,Math.min(mx,(w-40)/Math.max(textW(t.title),4))),dia=d?56:68,cx=x-(d?100:83);
     h+=`<div class="rw ${d?'':'c'}" data-d="${d}" style="left:${x}px;top:${y-hh/2}px;width:${w}px;height:${hh}px"><div style="font-size:${fs}px">${esc(t.title)}</div><small style="font-size:${d?18:22}px">BPM ${t.bpm}　演奏時間 ${inf.time}</small></div>`
-      +`<div class="lc${nc?' nc':''}" style="left:${cx}px;top:${y-dia/2}px;width:${dia}px;height:${dia}px">${nc?'':'<small>レベル</small>'}<b style="font-size:${nc?(d?16:20):(d?26:34)}px">${nc?'未実装':lvTxt(lv,dd)}</b></div>`
-      +(!nc&&lvDec(lv,dd)?`<div class="ld" style="left:${cx+dia/2-24}px;top:${y+dia/2-4}px">${lvDec(lv,dd)}</div>`:'');
+      +`<div class="lc${nc?' nc':''}" data-d="${d}" style="left:${cx}px;top:${y-dia/2}px;width:${dia}px;height:${dia}px">${nc?'':'<small>レベル</small>'}<b style="font-size:${nc?(d?16:20):(d?26:34)}px">${nc?'未実装':lvTxt(lv,dd)}</b></div>`
+      +(!nc&&lvDec(lv,dd)?`<div class="ld" data-d="${d}" style="left:${cx+dia/2-24}px;top:${y+dia/2-4}px">${lvDec(lv,dd)}</div>`:'');
   }
   const inf=songInfo(s,dsel),hs=HS[hsKey(s,dsel)];
   h+='<div class="tri" data-d="-1" style="left:313px;top:258px">'+TRI(0)+'</div>'
@@ -3003,10 +3017,10 @@ function showSelect(){
   $('zr').onclick=e=>{if(BT&&BT.pick)return;const b=e.target.closest('[data-df]');if(!b)return;SS.diff=b.dataset.df;pr();menu()};
   // 曲リスト: タップで選択 / 上下スワイプ / ホイール / ▲▼
   $('zl').addEventListener('pointerdown',e=>{
-    const t=e.target.closest('[data-d]'),dd=t?+t.dataset.d:0,y0=e.clientY,i0=selIdx;let moved=false;
+    const t=e.target.closest('[data-d]'),dd=t?+t.dataset.d:0,y0=e.clientY,i0=selIdx;let moved=false;const ctr=!!t&&t.dataset.d==='0'&&!t.classList.contains('tri'); // 真ん中の曲(タイトル・レベル)のタップ=START
     closeMenus();
     const mv=ev=>{const dy=ev.clientY-y0;if(Math.abs(dy)>8)moved=true;if(moved)selGo(i0+Math.round(-dy/(64*SS.sc)))};
-    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(!moved&&dd)selGo(selIdx+dd)};
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(!moved){if(dd)selGo(selIdx+dd);else if(ctr)$('zst').click()}};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);
   });
   let wt=0;
