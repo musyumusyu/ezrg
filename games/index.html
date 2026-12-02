@@ -342,6 +342,7 @@ const CFG={
   scroll:1.1,            // ノーツが画面上端から判定線まで落ちる秒数
   judgeY:.82,            // 判定線の高さ(画面比)
   offset:0,              // 音ズレ補正(秒)。ズレるなら調整
+  slideA:null,guideA:null, // スライド帯/ガイド帯の濃さ(0〜100)。null=設定シートの値
   wins:null,             // 判定幅(ms)。設定画面→判定幅の設定 で変更(WD参照)
   score:{perfect:1000,great:700,good:400,bad:100,miss:0},
   se:true,simul:true,showScore:true,keys:false,sendScore:true, // 設定画面で切替(sendScore=スコアをシートへ送信)
@@ -372,7 +373,7 @@ function normSE(){ // 壊れた値・未知の音色は既定(埋め込みがあ
   CFG.seVol=Number.isFinite(CFG.seVol)?Math.min(100,Math.max(0,Math.round(CFG.seVol))):80;
 }
 const PK='amatPrefs';
-function savePrefs(){try{localStorage.setItem(PK,JSON.stringify({scroll:CFG.scroll,offset:CFG.offset,se:CFG.se,simul:CFG.simul,showScore:CFG.showScore,keys:CFG.keys,wins:CFG.wins,seVol:CFG.seVol,bgmVol:CFG.bgmVol,autoVol:CFG.autoVol,relFlick:CFG.relFlick,seCfg:CFG.seCfg,seSig:CFG.seSig,mirror:CFG.mirror,auto:CFG.auto,sendScore:CFG.sendScore,constSpeed:CFG.constSpeed,comboFx:CFG.comboFx,flDisp:CFG.flDisp,lite:CFG.lite,fps:CFG.fps,fpsCap:CFG.fpsCap,uiSe:CFG.uiSe,scoreMode:CFG.scoreMode,btPts:CFG.btPts,scoreCfg:CFG.scoreCfg}))}catch(e){}}
+function savePrefs(){try{localStorage.setItem(PK,JSON.stringify({slideA:CFG.slideA,guideA:CFG.guideA,scroll:CFG.scroll,offset:CFG.offset,se:CFG.se,simul:CFG.simul,showScore:CFG.showScore,keys:CFG.keys,wins:CFG.wins,seVol:CFG.seVol,bgmVol:CFG.bgmVol,autoVol:CFG.autoVol,relFlick:CFG.relFlick,seCfg:CFG.seCfg,seSig:CFG.seSig,mirror:CFG.mirror,auto:CFG.auto,sendScore:CFG.sendScore,constSpeed:CFG.constSpeed,comboFx:CFG.comboFx,flDisp:CFG.flDisp,lite:CFG.lite,fps:CFG.fps,fpsCap:CFG.fpsCap,uiSe:CFG.uiSe,scoreMode:CFG.scoreMode,btPts:CFG.btPts,scoreCfg:CFG.scoreCfg}))}catch(e){}}
 try{Object.assign(CFG,JSON.parse(localStorage.getItem(PK)||'{}'))}catch(e){}
 if(!DEV){CFG.autoVol=true;CFG.sendScore=true;CFG.keys=false} // 開発者モード以外は固定(設定には出さない)
 normSE();
@@ -989,7 +990,7 @@ function draw(){
       const t0=n.head?Math.max(n.t,t):n.t,isG=n.type==='guide',tl=n.pts[n.pts.length-1].t;
       const yA=Y(n,t0),yB=Y(n,tl);
       if(Math.min(yA,yB)>h+ph*2||Math.max(yA,yB)<-ph*2)continue; // 画面の外にある帯は描かない
-      if(pass===0){g.globalAlpha=isG?ST.ga:ST.ba;
+      if(pass===0){g.globalAlpha=bandA(isG);
       for(let i=0;i<n.pts.length-1;i++){
         const a=n.pts[i],b=n.pts[i+1],s1=Math.max(a.t,t0);if(b.t<=s1)continue;
         const ya=Y(n,s1),yb=Y(n,b.t);if(Math.min(ya,yb)>h+ph*2||Math.max(ya,yb)<-ph*2)continue;
@@ -1079,9 +1080,12 @@ function show(fin){
   $('hist').onclick=showHist;$('set').onclick=()=>{setBack=()=>show(false);showSet()};if(DEV)$('tune').onclick=startTune;$('go').onclick=()=>playGate(showSelect);$('btl').onclick=()=>showBtEntry();$('tst').onclick=showTest;$('fs').onclick=toggleFS;
   {let c=0,t0=0;ov.querySelector('.ver').onclick=()=>{const n=Date.now();c=n-t0<1500?c+1:1;t0=n;if(c>=7){c=0;try{localStorage.setItem('amatDev',DEV?'':'1')}catch(e){}location.reload()}}}
 }
+const bandA=g=>{const v=g?CFG.guideA:CFG.slideA;return v==null||!isFinite(v)?(g?ST.ga:ST.ba):Math.max(0,Math.min(100,v))/100}; // 帯の濃さ(個人設定 > シートの値)
 const SETS=[
   {n:'ノーツ速度',st:[1,.1,.01],get:()=>1.65/CFG.scroll,set:v=>CFG.scroll=1.65/v,min:.5,max:12,def:1.5},
-  {n:'タイミング調整(ms)',st:[10,1,.1],get:()=>CFG.offset*1000,set:v=>CFG.offset=v/1000,min:-500,max:500,def:0},
+  {n:'タイミング調整(ms)',st:[100,10,1],get:()=>CFG.offset*1000,set:v=>CFG.offset=v/1000,min:-500,max:500,def:0},
+  {n:'スライドの濃さ(0〜100)',sec:1,st:[10,1],get:()=>Math.round(bandA(false)*100),set:v=>CFG.slideA=v,min:0,max:100,def:null},
+  {n:'ガイドの濃さ(0〜100)',sec:1,st:[10,1],get:()=>Math.round(bandA(true)*100),set:v=>CFG.guideA=v,min:0,max:100,def:null},
 
 ];
 // 設定画面の並び: ノーツ速度 / タイミング調整 / スコア表示 / スコア表示方式 / オート / 等速 / 同時押しライン / ミラー / コンボ演出 / FAST・LATE / フリック指離し / フレームレート / 軽量描画 / FPS表示 / ノーツSE / プレイヤー名 / ユーザーデータ
@@ -1096,12 +1100,13 @@ function showSet(){
   const fcb=`<div class="tgi"><div class="lab"><span><b>フレームレート</b></span></div><div class="rdg"><button class="rdb ${CFG.fpsCap===60?'sel':''}" data-fc="60">60fps<i></i></button><button class="rdb ${CFG.fpsCap===60?'':'sel'}" data-fc="120"><i></i>120fps</button></div></div>`;
   const tg=TOGS.map(([n,k])=>n==='@sm'?smb:n==='@fc'?fcb:tgb(n,k)).join('');
   const dtg=DEV?`<div class="lab" style="margin-top:18px"><span><b>【開発者】</b></span></div><div class="tgrid" style="margin-top:6px">`+DEVTOGS.map(([n,k])=>tgb(n,k)).join('')+'</div><div class="row" style="margin-top:10px"><button class="sm on" id="txex">【開発者】表示文字の一覧を出力</button></div><textarea id="txta" rows="4" readonly style="width:min(88vw,420px);font-size:11px;margin-top:6px" placeholder="押すと、これまでに画面に出た文字が text.○○ の形で出ます(コピーされます)。シートのsettingsのkey列に貼り、value列に新しい文字を書くと置き換わります"></textarea>':'';
-  const rows=SETS.map((s,i)=>`<div class="lab"><div class="lw"><span><b>${s.n}</b></span><button class="rst" data-i="${i}" data-r="1">RESET</button></div></div><div class="ctl">`
+  const rowH=(s,i)=>`<div class="lab"><div class="lw"><span><b>${s.n}</b></span><button class="rst" data-i="${i}" data-r="1">RESET</button></div></div><div class="ctl">`
     +[...s.st].map(v=>`<button data-i="${i}" data-d="${-v}">-${v}</button>`).join('')
     +`<span class="val">${rnd(s.get())}</span>`
     +[...s.st].reverse().map(v=>`<button data-i="${i}" data-d="${v}">+${v}</button>`).join('')
-    +`</div>`).join('');
-  ov.innerHTML='<div class="frame"></div><button class="bk" id="bk">'+IC("back")+'</button><div class="spw" id="spw"><div class="spc">速度確認</div><canvas id="spv"></canvas></div>'+rows+'<div class="row" style="margin-top:12px"><button class="sm on" id="calb" style="font-size:16px;padding:8px 22px">音に合わせてタイミング調整 →</button></div><div class="tgrid" style="margin-top:18px">'+tg+'</div><div class="row" style="margin-top:16px"><button class="sm on" id="seb" style="font-size:16px;padding:8px 22px">ノーツSE・音量の設定 →</button></div>'+psec()+usec()+dtg+(DEV?dsec():'')+(OLD_DEV_TOOLS?'<div class="row" style="margin-top:12px"><button class="sm on" id="wj" style="font-size:16px;padding:8px 22px">判定幅の設定(ms) →【開発者】</button></div><div class="row" style="margin-top:12px;margin-bottom:30px"><button class="sm on" id="scj" style="font-size:16px;padding:8px 22px">スコア配分の設定 →【開発者】</button></div>':'<div style="height:30px"></div>');
+    +`</div>`;
+  const rows=SETS.map((s,i)=>s.sec?'':rowH(s,i)).join(''),rows2=SETS.map((s,i)=>s.sec?rowH(s,i):'').join('');
+  ov.innerHTML='<div class="frame"></div><button class="bk" id="bk">'+IC("back")+'</button><div class="spw" id="spw"><div class="spc">速度確認</div><canvas id="spv"></canvas></div>'+rows+'<div class="row" style="margin-top:12px"><button class="sm on" id="calb" style="font-size:16px;padding:8px 22px">音に合わせてタイミング調整 →</button></div><div class="tgrid" style="margin-top:18px">'+tg+'</div><div class="row" style="margin-top:16px"><button class="sm on" id="seb" style="font-size:16px;padding:8px 22px">ノーツSE・音量の設定 →</button></div>'+rows2+psec()+usec()+dtg+(DEV?dsec():'')+(OLD_DEV_TOOLS?'<div class="row" style="margin-top:12px"><button class="sm on" id="wj" style="font-size:16px;padding:8px 22px">判定幅の設定(ms) →【開発者】</button></div><div class="row" style="margin-top:12px;margin-bottom:30px"><button class="sm on" id="scj" style="font-size:16px;padding:8px 22px">スコア配分の設定 →【開発者】</button></div>':'<div style="height:30px"></div>');
   ov.scrollTop=keep;
   $('bk').onclick=()=>setBack();$('seb').onclick=()=>showSE('set');$('calb').onclick=showCal;spvStart();if(OLD_DEV_TOOLS){$('wj').onclick=showWin;$('scj').onclick=showScoreCfg}
   if(DEV)bindData();
@@ -1120,7 +1125,7 @@ function showSet(){
   });
 }
 // ===== 設定: 速度確認(右側の1レーン) と 音に合わせたタイミング調整 =====
-function lane1(c,W,H,items,flash){ // 1レーンを描く。items=[{dt,col}] dt=判定線に届くまでの秒数 / flash=判定線のきらめき(0〜1)
+function lane1(c,W,H,items,flash,bands){ // 1レーンを描く。items=[{dt,col}] dt=判定線に届くまでの秒数 / flash=判定線のきらめき(0〜1)
   const li=ST.li,p6=W/(1+li),T=Math.max(p6*6*.02,p6*(1-2*li)*.84),jy=H*CFG.judgeY,x0=(W-T)/2;
   const rr1=(x,y,w,hh,r)=>{r=Math.min(r,w/2,hh/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+hh,r);c.arcTo(x+w,y+hh,x,y+hh,r);c.arcTo(x,y+hh,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
   c.fillStyle=ST.bg;c.fillRect(0,0,W,H);
@@ -1129,6 +1134,11 @@ function lane1(c,W,H,items,flash){ // 1レーンを描く。items=[{dt,col}] dt=
   c.fillStyle=ST.judge;c.fillRect(0,jy-ST.jw/2,W,ST.jw);
   if(flash>0){c.fillStyle=`rgba(255,255,255,${.35*flash})`;c.fillRect(x0,jy-26,T,26)}
   const ph=Math.max(10,Math.min(p6*ST.nh,70)),pw=p6*(1-2*ST.ni);
+  for(const b of bands||[]){ // 帯(スライド/ガイド)
+    const y0=jy-b.d0/CFG.scroll*jy,y1=jy-b.d1/CFG.scroll*jy;if(y0<-ph||y1>H+ph)continue;
+    c.globalAlpha=bandA(b.g);c.fillStyle=b.g?ST.gd:ST.bt;const bw=p6*(1-2*ST.bi);c.fillRect((W-bw)/2,Math.min(y0,y1),bw,Math.abs(y0-y1));c.globalAlpha=1;
+    if(!b.g){for(const dd of [b.d0,b.d1]){const y=jy-dd/CFG.scroll*jy;rr1((W-pw)/2,y-ph/2,pw,ph,ph/2);c.fillStyle=ST.sl;c.fill();const ih=ph*ST.inner;rr1((W-pw)/2+ph*.45,y-ih/2,pw-ph*.9,ih,ih/2);c.fillStyle='#fff';c.fill()}}
+  }
   for(const n of items){
     if(n.dt<0)continue;
     const y=jy-n.dt/CFG.scroll*jy;if(y<-ph||y>H+ph)continue;
@@ -1136,10 +1146,10 @@ function lane1(c,W,H,items,flash){ // 1レーンを描く。items=[{dt,col}] dt=
     const ih=ph*ST.inner;rr1((W-pw)/2+ph*.45,y-ih/2,pw-ph*.9,ih,ih/2);c.fillStyle='#fff';c.fill();
   }
 }
-function paint1(cvp,items,flash){ // canvasの実寸に合わせて描く
+function paint1(cvp,items,flash,bands){ // canvasの実寸に合わせて描く
   const r=cvp.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=Math.max(1,Math.round(r.width*d)),H=Math.max(1,Math.round(r.height*d));
   if(cvp.width!==W||cvp.height!==H){cvp.width=W;cvp.height=H}
-  const c=cvp.getContext('2d');c.setTransform(d,0,0,d,0,0);lane1(c,r.width,r.height,items,flash);
+  const c=cvp.getContext('2d');c.setTransform(d,0,0,d,0,0);lane1(c,r.width,r.height,items,flash,bands);
 }
 const SPV={raf:0};
 function spvLoop(){ // 設定画面の右側に、現在のノーツ速度で落ちてくる1レーンを出す(2拍/秒のループ)
@@ -1151,7 +1161,8 @@ function spvLoop(){ // 設定画面の右側に、現在のノーツ速度で落
     wrap.style.display='flex';wrap.style.width=Math.min(190,avail)+'px';
     const iv=.5,tau=performance.now()/1000,items=[];let fl=0;
     for(let k=Math.floor((tau-.2)/iv);k*iv<=tau+CFG.scroll+.05;k++){const dt=k*iv-tau;if(dt>-.2)items.push({dt,col:ST.tp});if(dt<=0&&dt>-.15)fl=Math.max(fl,1+dt/.15)}
-    paint1(cvp,items,fl);
+    const bands=[],P=3,k0=Math.floor((tau-.2)/P)-1;for(let k=k0;k*P<=tau+CFG.scroll+P;k++){bands.push({d0:k*P-tau,d1:k*P+1.2-tau,g:false},{d0:k*P+1.5-tau,d1:k*P+2.7-tau,g:true})} // スライド→ガイドを交互に流す
+    paint1(cvp,items,fl,bands);
   }
   SPV.raf=requestAnimationFrame(spvLoop);
 }
@@ -2706,7 +2717,7 @@ function scoreDraw(M,G,vw,vh,dpr,V){
     const b=S2B(nt.t),k=colOf(b);
     if(nt.pts){
       const b0=S2B(nt.pts[0].t),b1=S2B(nt.pts[nt.pts.length-1].t),isG=nt.type==='guide';
-      G.globalAlpha=isG?ST.ga:ST.ba;
+      G.globalAlpha=bandA(isG);
       let grp=null;
       const flush=()=>{if(!grp||grp.L.length<2){grp=null;return}
         G.fillStyle=grp.col;G.beginPath();grp.L.forEach((p,m)=>m?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1]));for(let m=grp.R.length-1;m>=0;m--)G.lineTo(grp.R[m][0],grp.R[m][1]);G.closePath();G.fill();grp=null};
