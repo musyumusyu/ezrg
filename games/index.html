@@ -995,7 +995,7 @@ function draw(){
         const a=n.pts[i],b=n.pts[i+1],s1=Math.max(a.t,t0);if(b.t<=s1)continue;
         const ya=Y(n,s1),yb=Y(n,b.t);if(Math.min(ya,yb)>h+ph*2||Math.max(ya,yb)<-ph*2)continue;
         const Ls=[],Rs=[],N=(a.lane===b.lane&&a.w===b.w)?1:24; // まっすぐな帯は上下2点だけでよい
-        for(let k=0;k<=N;k++){const tm=s1+(b.t-s1)*k/N,q=posAt(n,tm),yy=Y(n,tm);Ls.push([ox+q.lo*lw+BX,yy]);Rs.push([ox+(q.lo+q.w)*lw-BX,yy])}
+        for(let k=0;k<=N;k++){const tm=s1+(b.t-s1)*k/N,q=posAt(n,tm),yy=Y(n,tm);const bx=Math.min(BX,q.w*lw*.25);Ls.push([ox+q.lo*lw+bx,yy]);Rs.push([ox+(q.lo+q.w)*lw-bx,yy])} // 細い帯は内側の余白を幅の1/4までに(幅が負になってねじれないように)
         g.fillStyle=a.col||n.bc||(isG?(n.color||ST.gd):(n.color||bg));g.beginPath();
         Ls.forEach((p,k)=>k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
         Rs.reverse().forEach(p=>g.lineTo(p[0],p[1]));
@@ -1106,9 +1106,10 @@ function showSet(){
     +[...s.st].reverse().map(v=>`<button data-i="${i}" data-d="${v}">+${v}</button>`).join('')
     +`</div>`;
   const rows=SETS.map((s,i)=>s.sec?'':rowH(s,i)).join(''),rows2=SETS.map((s,i)=>s.sec?rowH(s,i):'').join('');
-  ov.innerHTML='<div class="frame"></div><button class="bk" id="bk">'+IC("back")+'</button><div class="spw" id="spw"><div class="spc">速度確認</div><canvas id="spv"></canvas></div>'+rows+'<div class="row" style="margin-top:12px"><button class="sm on" id="calb" style="font-size:16px;padding:8px 22px">音に合わせてタイミング調整 →</button></div><div class="tgrid" style="margin-top:18px">'+tg+'</div><div class="row" style="margin-top:16px"><button class="sm on" id="seb" style="font-size:16px;padding:8px 22px">ノーツSE・音量の設定 →</button></div>'+rows2+psec()+usec()+dtg+(DEV?dsec():'')+(OLD_DEV_TOOLS?'<div class="row" style="margin-top:12px"><button class="sm on" id="wj" style="font-size:16px;padding:8px 22px">判定幅の設定(ms) →【開発者】</button></div><div class="row" style="margin-top:12px;margin-bottom:30px"><button class="sm on" id="scj" style="font-size:16px;padding:8px 22px">スコア配分の設定 →【開発者】</button></div>':'<div style="height:30px"></div>');
+  ov.innerHTML='<div class="frame"></div><button class="bk" id="bk">'+IC("back")+'</button><div class="spw" id="spw"><div class="spc">速度確認</div><canvas id="spv"></canvas></div>'+rows+'<div class="row" style="margin-top:12px"><button class="sm on" id="calb" style="font-size:16px;padding:8px 22px">音に合わせてタイミング調整 →</button></div><div class="tgrid" style="margin-top:18px">'+tg+'</div><div class="row" style="margin-top:16px"><button class="sm on" id="seb" style="font-size:16px;padding:8px 22px">ノーツSE・音量の設定 →</button></div>'+`<div style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px 18px;margin-top:6px"><div>${rows2}</div><div style="text-align:center;margin-left:62px"><div class="spc" style="background:#a6f6fd;color:#14166e;font:700 13px AmatSans,system-ui;padding:1px 10px;border-radius:99px;margin-bottom:4px">濃さ確認</div><canvas id="bpv" style="width:84px;height:170px;border-radius:12px;box-shadow:0 0 0 3px #fff9"></canvas></div></div>`+psec()+usec()+dtg+(DEV?dsec():'')+(OLD_DEV_TOOLS?'<div class="row" style="margin-top:12px"><button class="sm on" id="wj" style="font-size:16px;padding:8px 22px">判定幅の設定(ms) →【開発者】</button></div><div class="row" style="margin-top:12px;margin-bottom:30px"><button class="sm on" id="scj" style="font-size:16px;padding:8px 22px">スコア配分の設定 →【開発者】</button></div>':'<div style="height:30px"></div>');
   ov.scrollTop=keep;
-  $('bk').onclick=()=>setBack();$('seb').onclick=()=>showSE('set');$('calb').onclick=showCal;spvStart();if(OLD_DEV_TOOLS){$('wj').onclick=showWin;$('scj').onclick=showScoreCfg}
+  $('bk').onclick=()=>setBack();$('seb').onclick=()=>showSE('set');{const c=$('bpv');if(c){const S=CFG.scroll;paint1(c,[],0,[{d0:S*.12,d1:S*.5,g:false},{d0:S*.58,d1:S*.92,g:true}])}} // 濃さ確認: スライドとガイドを1本ずつ止めて見せる
+  $('calb').onclick=showCal;spvStart();if(OLD_DEV_TOOLS){$('wj').onclick=showWin;$('scj').onclick=showScoreCfg}
   if(DEV)bindData();
   bindUd();
   {const b=$('txex');if(b)b.onclick=()=>{const t=[...TXSEEN].sort().map(x=>'text.'+x).join('\n'),a=$('txta');a.value=t||'(まだ文字が記録されていません)';a.select();try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}}}
@@ -1161,8 +1162,7 @@ function spvLoop(){ // 設定画面の右側に、現在のノーツ速度で落
     wrap.style.display='flex';wrap.style.width=Math.min(190,avail)+'px';
     const iv=.5,tau=performance.now()/1000,items=[];let fl=0;
     for(let k=Math.floor((tau-.2)/iv);k*iv<=tau+CFG.scroll+.05;k++){const dt=k*iv-tau;if(dt>-.2)items.push({dt,col:ST.tp});if(dt<=0&&dt>-.15)fl=Math.max(fl,1+dt/.15)}
-    const bands=[],P=3,k0=Math.floor((tau-.2)/P)-1;for(let k=k0;k*P<=tau+CFG.scroll+P;k++){bands.push({d0:k*P-tau,d1:k*P+1.2-tau,g:false},{d0:k*P+1.5-tau,d1:k*P+2.7-tau,g:true})} // スライド→ガイドを交互に流す
-    paint1(cvp,items,fl,bands);
+    paint1(cvp,items,fl);
   }
   SPV.raf=requestAnimationFrame(spvLoop);
 }
@@ -2727,8 +2727,9 @@ function scoreDraw(M,G,vw,vh,dpr,V){
           if(!vis(kk)){flush();continue}
           if(grp&&(grp.k!==kk||grp.col!==col)){const lp=grp.L[grp.L.length-1];flush();void lp}
           const p1=posAt(nt,B2S(s0)),p2=posAt(nt,B2S(e));
-          if(!grp)grp={k:kk,col,L:[[X(kk,p1.lo)+BX,Y(kk,s0)]],R:[[X(kk,p1.lo+p1.w)-BX,Y(kk,s0)]]};
-          grp.L.push([X(kk,p2.lo)+BX,Y(kk,e)]);grp.R.push([X(kk,p2.lo+p2.w)-BX,Y(kk,e)]);
+          const b1=Math.min(BX,p1.w*LW*.25),b2=Math.min(BX,p2.w*LW*.25);
+          if(!grp)grp={k:kk,col,L:[[X(kk,p1.lo)+b1,Y(kk,s0)]],R:[[X(kk,p1.lo+p1.w)-b1,Y(kk,s0)]]};
+          grp.L.push([X(kk,p2.lo)+b2,Y(kk,e)]);grp.R.push([X(kk,p2.lo+p2.w)-b2,Y(kk,e)]);
         }
       }
       flush();
