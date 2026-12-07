@@ -346,6 +346,7 @@ const CFG={
   wins:null,             // 判定幅(ms)。設定画面→判定幅の設定 で変更(WD参照)
   score:{perfect:1000,great:700,good:400,bad:100,miss:0},
   se:true,simul:true,showScore:true,keys:false,sendScore:true, // 設定画面で切替(sendScore=スコアをシートへ送信)
+  tilt:false,            // 斜め表示(カメラを傾けて奥を小さく見せる)
   mirror:false,auto:false,constSpeed:false,comboFx:true,flDisp:true,lite:false,fps:false,fpsCap:120,uiSe:true,scoreMode:'add',btPts:true, // ミラー譜面 / オート / 等速(ソフランなし) / AP・FC継続中のコンボ演出
   scoreCfg:null,         // スコア配分(開発者のみ反映。SCD参照)
   relFlick:true, // 押している指を離すだけでフリックを取る
@@ -373,7 +374,7 @@ function normSE(){ // 壊れた値・未知の音色は既定(埋め込みがあ
   CFG.seVol=Number.isFinite(CFG.seVol)?Math.min(100,Math.max(0,Math.round(CFG.seVol))):80;
 }
 const PK='amatPrefs';
-function savePrefs(){try{localStorage.setItem(PK,JSON.stringify({slideA:CFG.slideA,guideA:CFG.guideA,scroll:CFG.scroll,offset:CFG.offset,se:CFG.se,simul:CFG.simul,showScore:CFG.showScore,keys:CFG.keys,wins:CFG.wins,seVol:CFG.seVol,bgmVol:CFG.bgmVol,autoVol:CFG.autoVol,relFlick:CFG.relFlick,seCfg:CFG.seCfg,seSig:CFG.seSig,mirror:CFG.mirror,auto:CFG.auto,sendScore:CFG.sendScore,constSpeed:CFG.constSpeed,comboFx:CFG.comboFx,flDisp:CFG.flDisp,lite:CFG.lite,fps:CFG.fps,fpsCap:CFG.fpsCap,uiSe:CFG.uiSe,scoreMode:CFG.scoreMode,btPts:CFG.btPts,scoreCfg:CFG.scoreCfg}))}catch(e){}}
+function savePrefs(){try{localStorage.setItem(PK,JSON.stringify({tilt:CFG.tilt,judgeY:CFG.judgeY,slideA:CFG.slideA,guideA:CFG.guideA,scroll:CFG.scroll,offset:CFG.offset,se:CFG.se,simul:CFG.simul,showScore:CFG.showScore,keys:CFG.keys,wins:CFG.wins,seVol:CFG.seVol,bgmVol:CFG.bgmVol,autoVol:CFG.autoVol,relFlick:CFG.relFlick,seCfg:CFG.seCfg,seSig:CFG.seSig,mirror:CFG.mirror,auto:CFG.auto,sendScore:CFG.sendScore,constSpeed:CFG.constSpeed,comboFx:CFG.comboFx,flDisp:CFG.flDisp,lite:CFG.lite,fps:CFG.fps,fpsCap:CFG.fpsCap,uiSe:CFG.uiSe,scoreMode:CFG.scoreMode,btPts:CFG.btPts,scoreCfg:CFG.scoreCfg}))}catch(e){}}
 try{Object.assign(CFG,JSON.parse(localStorage.getItem(PK)||'{}'))}catch(e){}
 if(!DEV){CFG.autoVol=true;CFG.sendScore=true;CFG.keys=false} // 開発者モード以外は固定(設定には出さない)
 normSE();
@@ -866,9 +867,9 @@ function geom(w){
   return {lp,rp,ox:(w-L*lp)/2,IN:G/2,PX:Math.max(0,(lp-rp*(1-2*ST.ni))/2),BX:Math.max(0,(lp-rp*(1-2*ST.bi))/2)};
 }
 // 押した位置→レーン。隙間は左右どちらか近いレーンに入る(レーン+左右半分の隙間が1マス)
-const laneAt=e=>{const G=geom(cv.clientWidth);return Math.min(L-1,Math.max(0,Math.floor((e.clientX-cv.getBoundingClientRect().left-G.ox)/G.lp)))};
+const laneAt=e=>{const G=geom(cv.clientWidth);return Math.min(L-1,Math.max(0,Math.floor((cvX(e)-G.ox)/G.lp)))};
 let ALT; // 押した位置が境目寄りなら隣のレーン(押した瞬間の判定でだけ使う)
-const altAt=e=>{const G=geom(cv.clientWidth),u=(e.clientX-cv.getBoundingClientRect().left-G.ox)/G.lp,l=Math.floor(u),f=u-l,m=.25;
+const altAt=e=>{const G=geom(cv.clientWidth),u=(cvX(e)-G.ox)/G.lp,l=Math.floor(u),f=u-l,m=.25;
   if(f<m&&l-1>=0&&l-1<L)return l-1;if(f>1-m&&l+1<L&&l>=0)return l+1;return undefined};
 function setP(id,l){
   const o=ptr.get(id);if(o===l)return;
@@ -930,8 +931,23 @@ function visList(t,Y,h,ph,scr){ // 画面の近くにあるノーツだけを数
 }
 const SIM={src:null,g:[]},FP={n:0,t0:0,v:0,last:0};
 const comboGrad=(k,y0,y1)=>{const q=g.createLinearGradient(0,y0,0,y1),c=k==='ap'?['#8fd2ff','#9fa8ff','#b88cf2']:k==='ag'?['#fff0b8','#b8e890','#86e08a']:['#f070c0','#f08aa0','#f2a070'];q.addColorStop(0,c[0]);q.addColorStop(.5,c[1]);q.addColorStop(1,c[2]);return q};
+// ===== 斜め表示: キャンバスを縦に長くして下端を軸に傾ける(奥ほど小さくなる) =====
+const TILT={a:35*Math.PI/180,on:false,key:'',th:0,d:0,jy:.82};
+function tiltSync(){
+  const on=!!CFG.tilt,H=innerHeight,W=innerWidth,key=on+'|'+W+'|'+H+'|'+CFG.judgeY;if(key===TILT.key)return;TILT.key=key;
+  const c=Math.cos(TILT.a),s=Math.sin(TILT.a);
+  if(!on){TILT.on=false;cv.style.cssText='';fit();return}
+  const d=H*2.4,th=H*1.8,sy=-(1-CFG.judgeY)*H,Y=sy/(c+sy*s/d); // 判定線が画面の CFG.judgeY の高さに映るキャンバス内の位置
+  Object.assign(TILT,{on:true,th,d,jy:(th+Y)/th});
+  cv.style.cssText=`position:fixed;left:0;bottom:0;width:100%;height:${th}px;transform-origin:50% 100%;transform:perspective(${d}px) rotateX(35deg);`;fit();
+}
+const JYR=()=>TILT.on?TILT.jy:CFG.judgeY; // キャンバス上の判定線の高さ(割合)
+// 画面上の指の位置 → キャンバス上のx(傾いているときは逆変換)
+const cvX=e=>{if(!TILT.on)return e.clientX-cv.getBoundingClientRect().left;
+  const c=Math.cos(TILT.a),s=Math.sin(TILT.a),w=cv.clientWidth,sx=e.clientX-w/2,sy=e.clientY-innerHeight,Y=sy/(c+sy*s/TILT.d);return w/2+sx*(1-Y*s/TILT.d)};
 function draw(){
-  const w=cv.clientWidth,h=cv.clientHeight,jy=h*CFG.judgeY,GM=geom(w),lw=GM.lp,ox=GM.ox,rp=GM.rp,lw0=w/L,K=1,t=T(),IN=GM.IN,PX=GM.PX,BX=GM.BX,ph=Math.max(10,Math.min(rp*ST.nh,70)),LC=[ST.lc0,ST.lc1,ST.lc2,ST.lc3];
+  tiltSync();
+  const w=cv.clientWidth,h=cv.clientHeight,jy=h*JYR(),GM=geom(w),lw=GM.lp,ox=GM.ox,rp=GM.rp,lw0=w/L,K=1,t=T(),IN=GM.IN,PX=GM.PX,BX=GM.BX,ph=Math.max(10,Math.min(rp*ST.nh,70)),LC=[ST.lc0,ST.lc1,ST.lc2,ST.lc3];
   const scr=CFG.scroll*(PRAC&&PRAC.keep&&cur?PR:1); // 練習で「落下速度を変えない」のとき、曲の速度に合わせて見える範囲を伸縮
   const sn=new Map(),Y=(n,x)=>{const k=n.sc;if(!sn.has(k))sn.set(k,spos(k,t));return jy-(spos(k,x)-sn.get(k))/scr*jy};
   g.fillStyle=ST.bg;g.fillRect(0,0,w,h);
@@ -995,11 +1011,13 @@ function draw(){
         const a=n.pts[i],b=n.pts[i+1],s1=Math.max(a.t,t0);if(b.t<=s1)continue;
         const ya=Y(n,s1),yb=Y(n,b.t);if(Math.min(ya,yb)>h+ph*2||Math.max(ya,yb)<-ph*2)continue;
         const Ls=[],Rs=[],N=(a.lane===b.lane&&a.w===b.w)?1:24; // まっすぐな帯は上下2点だけでよい
-        for(let k=0;k<=N;k++){const tm=s1+(b.t-s1)*k/N,q=posAt(n,tm),yy=Y(n,tm);Ls.push([ox+q.lo*lw+BX,yy]);Rs.push([ox+(q.lo+q.w)*lw-BX,yy])}
+        for(let k=0;k<=N;k++){const tm=s1+(b.t-s1)*k/N,q=posAt(n,tm),yy=Y(n,tm);Ls.push([ox+q.lo*lw+lw*.155,yy]);Rs.push([ox+(q.lo+q.w)*lw-lw*.155,yy])} // 帯の左右の余白は譜面エディタと同じ レーン幅×0.155
         g.fillStyle=a.col||n.bc||(isG?(n.color||ST.gd):(n.color||bg));g.beginPath();
-        Ls.forEach((p,k)=>k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
-        Rs.reverse().forEach(p=>g.lineTo(p[0],p[1]));
-        g.closePath();g.fill();
+        for(let k=0;k<Ls.length-1;k++){ // 隣り合う2点の間を1枚の四角にし、向きをそろえて1回で塗る(エディタと同じ。極細の帯がねじれない)
+          const q=[Ls[k],Ls[k+1],Rs[k+1],Rs[k]];let ar=0;for(let j=0;j<4;j++){const p0=q[j],p1=q[(j+1)%4];ar+=p0[0]*p1[1]-p1[0]*p0[1]}
+          if(Math.abs(ar)<1e-6)continue;if(ar<0)q.reverse();
+          g.moveTo(q[0][0],q[0][1]);for(let j=1;j<4;j++)g.lineTo(q[j][0],q[j][1]);g.closePath()}
+        g.fill();
       }
       g.globalAlpha=1;continue}
       if(n.hrect){const q0=posAt(n,t0);pill(ox+q0.lo*lw+PX,Y(n,t0),q0.w*lw-2*PX,n.hcol||n.color||(n.hc?ST.cr:ST.sl),ph,n.hc)}
@@ -1084,12 +1102,13 @@ const bandA=g=>{const v=g?CFG.guideA:CFG.slideA;return v==null||!isFinite(v)?(g?
 const SETS=[
   {n:'ノーツ速度',st:[1,.1,.01],get:()=>1.65/CFG.scroll,set:v=>CFG.scroll=1.65/v,min:.5,max:12,def:1.5},
   {n:'タイミング調整(ms)',st:[100,10,1],get:()=>CFG.offset*1000,set:v=>CFG.offset=v/1000,min:-500,max:500,def:0},
+  {n:'判定ラインの位置(%)',st:[5,1],get:()=>Math.round(CFG.judgeY*100),set:v=>CFG.judgeY=v/100,min:50,max:95,def:82},
   {n:'スライドの濃さ(0〜100)',sec:1,st:[10,1],get:()=>Math.round(bandA(false)*100),set:v=>CFG.slideA=v,min:0,max:100,def:null},
   {n:'ガイドの濃さ(0〜100)',sec:1,st:[10,1],get:()=>Math.round(bandA(true)*100),set:v=>CFG.guideA=v,min:0,max:100,def:null},
 
 ];
 // 設定画面の並び: ノーツ速度 / タイミング調整 / スコア表示 / スコア表示方式 / オート / 等速 / 同時押しライン / ミラー / コンボ演出 / FAST・LATE / フリック指離し / フレームレート / 軽量描画 / FPS表示 / ノーツSE / プレイヤー名 / ユーザーデータ
-const TOGS=[['スコア表示','showScore'],['@sm'],['オート','auto'],['等速','constSpeed'],['同時押しライン','simul'],['ミラー譜面','mirror'],['コンボ演出','comboFx'],['FAST/LATE表示','flDisp'],['フリックを指離しで判定','relFlick'],['@fc'],['軽量描画(解像度を下げる)','lite'],['FPS表示','fps']];
+const TOGS=[['スコア表示','showScore'],['@sm'],['オート','auto'],['等速','constSpeed'],['同時押しライン','simul'],['ミラー譜面','mirror'],['斜め表示','tilt'],['コンボ演出','comboFx'],['FAST/LATE表示','flDisp'],['フリックを指離しで判定','relFlick'],['@fc'],['軽量描画(解像度を下げる)','lite'],['FPS表示','fps']];
 const DEVTOGS=[['楽曲ごとの音量を自動調整','autoVol'],['スコア送信','sendScore'],['キー表示','keys']]; // 開発者モードのときだけ出す
 const rnd=v=>+(+v).toFixed(2);
 function showSet(){
@@ -1108,7 +1127,7 @@ function showSet(){
   const rows=SETS.map((s,i)=>s.sec?'':rowH(s,i)).join(''),rows2=SETS.map((s,i)=>s.sec?rowH(s,i):'').join('');
   ov.innerHTML='<div class="frame"></div><button class="bk" id="bk">'+IC("back")+'</button><div class="spw" id="spw"><div class="spc">速度確認</div><canvas id="spv"></canvas></div>'+rows+'<div class="row" style="margin-top:12px"><button class="sm on" id="calb" style="font-size:16px;padding:8px 22px">音に合わせてタイミング調整 →</button></div><div class="tgrid" style="margin-top:18px">'+tg+'</div><div class="row" style="margin-top:16px"><button class="sm on" id="seb" style="font-size:16px;padding:8px 22px">ノーツSE・音量の設定 →</button></div>'+`<div style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px 18px;margin-top:6px"><div>${rows2}</div><div style="text-align:center;margin-left:62px"><div class="spc" style="background:#a6f6fd;color:#14166e;font:700 13px AmatSans,system-ui;padding:1px 10px;border-radius:99px;margin-bottom:4px">濃さ確認</div><canvas id="bpv" style="width:84px;height:170px;border-radius:12px;box-shadow:0 0 0 3px #fff9"></canvas></div></div>`+psec()+usec()+dtg+(DEV?dsec():'')+(OLD_DEV_TOOLS?'<div class="row" style="margin-top:12px"><button class="sm on" id="wj" style="font-size:16px;padding:8px 22px">判定幅の設定(ms) →【開発者】</button></div><div class="row" style="margin-top:12px;margin-bottom:30px"><button class="sm on" id="scj" style="font-size:16px;padding:8px 22px">スコア配分の設定 →【開発者】</button></div>':'<div style="height:30px"></div>');
   ov.scrollTop=keep;
-  $('bk').onclick=()=>setBack();$('seb').onclick=()=>showSE('set');{const c=$('bpv');if(c){const S=CFG.scroll;paint1(c,[],0,[{d0:S*.12,d1:S*.5,g:true},{d0:S*.58,d1:S*.92,g:false}])}} // 濃さ確認: ガイド(上)とスライド(下)を1本ずつ止めて見せる
+  $('bk').onclick=()=>setBack();$('seb').onclick=()=>showSE('set');{const c=$('bpv');if(c){const S=CFG.scroll;paint1(c,[],0,[{d0:S*.12,d1:S*.5,g:false},{d0:S*.58,d1:S*.92,g:true}])}} // 濃さ確認: スライドとガイドを1本ずつ止めて見せる
   $('calb').onclick=showCal;spvStart();if(OLD_DEV_TOOLS){$('wj').onclick=showWin;$('scj').onclick=showScoreCfg}
   if(DEV)bindData();
   bindUd();
@@ -1737,7 +1756,7 @@ function btRenderResult(){
 }
 // --- プレイ中のポイント表示(判定線の少し上の左右) ---
 function btHud(w,h){
-  const o=btOpp(),hide=btCfg().hide,jy=h*CFG.judgeY,bw=Math.min(132,w*.22),bh=bw*.8,y=jy-bh-14;
+  const o=btOpp(),hide=btCfg().hide,jy=h*JYR(),bw=Math.min(132,w*.22),bh=bw*.8,y=jy-bh-14;
   const gone=!o,oc=o?o.combo:0,hidden=o&&BT.total&&oc>BT.total*hide;
   const box=(x,col,name,cb,pt)=>{
     g.save();g.fillStyle='rgba(0,0,0,.55)';g.strokeStyle=col;g.lineWidth=2;g.beginPath();(g.roundRect||g.rect).call(g,x,y,bw,bh,10);g.fill();g.stroke();
@@ -2727,8 +2746,9 @@ function scoreDraw(M,G,vw,vh,dpr,V){
           if(!vis(kk)){flush();continue}
           if(grp&&(grp.k!==kk||grp.col!==col)){const lp=grp.L[grp.L.length-1];flush();void lp}
           const p1=posAt(nt,B2S(s0)),p2=posAt(nt,B2S(e));
-          if(!grp)grp={k:kk,col,L:[[X(kk,p1.lo)+BX,Y(kk,s0)]],R:[[X(kk,p1.lo+p1.w)-BX,Y(kk,s0)]]};
-          grp.L.push([X(kk,p2.lo)+BX,Y(kk,e)]);grp.R.push([X(kk,p2.lo+p2.w)-BX,Y(kk,e)]);
+          const b1=LW*.155,b2=b1;
+          if(!grp)grp={k:kk,col,L:[[X(kk,p1.lo)+b1,Y(kk,s0)]],R:[[X(kk,p1.lo+p1.w)-b1,Y(kk,s0)]]};
+          grp.L.push([X(kk,p2.lo)+b2,Y(kk,e)]);grp.R.push([X(kk,p2.lo+p2.w)-b2,Y(kk,e)]);
         }
       }
       flush();
