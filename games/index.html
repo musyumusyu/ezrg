@@ -79,7 +79,7 @@ button{font:inherit;cursor:pointer}
 .rb s{position:absolute;left:0;top:0;bottom:0;border-radius:12px;background:#b6ff6a}
 .rb u{position:absolute;top:-12px;width:2px;height:calc(100% + 24px);background:#ffff99;text-decoration:none}.rb u em{position:absolute;top:-22px;left:-8px;font:800 18px AmatSans,system-ui;color:#08f;font-style:normal}
 .pn .rtx{font:700 17px/1.5 AmatSans,system-ui;color:#2a3a8a}.pn .rtx.f{margin-top:8px;padding-top:6px;border-top:2px dashed #999}.pn .rtx small{font-size:13px;color:#e0457b}
-.rtp{position:absolute;left:96px;top:12px;height:26px;border-radius:14px;background:rgba(255,255,255,.8);font-size:15px;display:flex;align-items:center;padding:0 12px;color:#14166e;white-space:nowrap}.rtp b{font-size:19px;font-weight:400;color:#000;margin:0 10px 0 4px}
+.rtq{position:absolute;left:527px;width:70px;height:34px;border-radius:12px;background:rgba(255,255,255,.8);color:#14166e;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}.rtq small{font-size:11px}.rtq b{font-size:17px;font-weight:400;color:#000}
 .md{margin-left:auto;width:72px;height:72px;min-width:72px;box-sizing:border-box;border-radius:50%;background:#18e818;border:4px solid #f8b8ff;color:#fff;font:700 42px/1 AmatSerif,Georgia,serif;display:flex;align-items:center;justify-content:center;flex:none}
 .fl{height:14px;border-radius:9px;background:#66c8ff;overflow:hidden;margin:6px 0}.fl s{display:block;height:100%;background:#ff88ee}
 .bnr{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:var(--bh);text-align:center;line-height:1.1} /* 右列の先頭: COMBOの上に FULL COMBO / ALL PERFECT を出す空欄(常に確保) */
@@ -3019,7 +3019,7 @@ function renderSel(){
       +(!nc&&lvDec(lv,dd)?`<div class="ld" data-d="${d}" style="left:${cx+dia/2-24}px;top:${y+dia/2-4}px">${lvDec(lv,dd)}</div>`:'');
   }
   const inf=songInfo(s,dsel),hs=HS[hsKey(s,dsel)];
-  {const rt=calcRate();h+=`<div class="rtp">輝度<b>${rt.rate.toFixed(2)}</b>岩戸開き<b style="margin-right:0">${rt.open.toFixed(1)}%</b></div>`}
+  {const rt=calcRate();h+=`<div class="rtq" style="top:521px"><small>輝度</small><b>${rt.rate.toFixed(2)}</b></div><div class="rtq" style="top:557px"><small>岩戸開き</small><b>${rt.open.toFixed(1)}%</b></div>`} // 下から2番目の曲の右隣の空き(既存の配置と重ならない場所)
   h+='<div class="tri" data-d="-1" style="left:313px;top:258px">'+TRI(0)+'</div>'
     +'<div class="tri" data-d="1" style="left:313px;top:452px">'+TRI(1)+'</div>'
     +`<div class="dt" style="top:436px">総ノーツ数 <b>${inf.notes}</b></div><div class="dt" style="top:463px">譜面制作 <b style="font-size:16px">${esc(s.designer||'')}</b></div><div class="dt" style="top:490px">ハイスコア <b>${hs!==undefined?hs:'---'}</b></div>`;
