@@ -978,6 +978,7 @@ function draw(){
     const x0=ox+i*lw+IN,bw=lw-2*IN;g.fillStyle=ST.lane;g.fillRect(x0,0,bw,h);
     if(held[i]>0){g.fillStyle='rgba(255,255,255,.16)';g.fillRect(x0,0,bw,h)}
   }
+  if(TP.length){g.save();g.beginPath();tpPath();g.clip();g.clearRect(0,0,w,h);g.restore()} // 斜め表示: 板の範囲だけレーンの塗りを抜き、後ろの板を見せる(ノーツ・判定線はこの上に描く)
   g.save();g.beginPath();g.rect(0,0,w,h);pnPath();tpPath();g.clip('evenodd'); // 縁は灰色の部分には引かない(斜め表示では、画面上の板と重なる部分)
   for(let i=0;i<L;i++){const x0=ox+i*lw+IN,bw=lw-2*IN;g.fillStyle=LC[i%4];g.fillRect(x0-ST.bw/2,0,ST.bw,h);g.fillRect(x0+bw-ST.bw/2,0,ST.bw,h)}
   g.restore();
