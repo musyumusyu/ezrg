@@ -942,11 +942,14 @@ function tiltSync(){
   if(key===TILT.key)return;TILT.key=key; // 変化がなければ何もしない
   if(!on){TILT.on=false;cv.style.cssText='';hc.style.display='none';fit();return} // オフ: 元に戻す
   const a=A*Math.PI/180,c=Math.cos(a),s=Math.sin(a),d=H*2.4,sy=-(1-J)*H,Y=sy/(c+sy*s/d),Yt=-H/(c-H*s/d),th=Math.ceil(Math.max(H,-Yt)*1.02); // th=画面の上端まで届く高さ
-  Object.assign(TILT,{a,on:true,th,d,jy:(th+Y)/th}); // 判定線が画面の judgeY に映る位置
+  Object.assign(TILT,{a,c,s,on:true,th,d,jy:(th+Y)/th}); // 判定線が画面の judgeY に映る位置
   cv.style.cssText=`position:fixed;left:0;bottom:0;width:100%;height:${th}px;transform-origin:50% 100%;transform:perspective(${d}px) rotateX(${A}deg);`;fit();
   {const q=CFG.lite?1:Math.min(2,devicePixelRatio||1);hc.style.display='block';hc.style.width=W+'px';hc.style.height=H+'px';hc.width=Math.round(W*q);hc.height=Math.round(H*q);hg.setTransform(q,0,0,q,0,0)} // 文字用の正面向きキャンバス
 }
 function tiltOff(){if(TILT.on||cv.style.cssText){TILT.on=false;cv.style.cssText='';fit()}hc.style.display='none';TILT.key=''} // プレイ終了時に元へ戻す
+// 斜め表示のノーツ潰れ補正: 奥ほど縦に縮むぶん、ノーツをその位置の縮み率の逆数だけ縦に伸ばして描く
+const vk=yy=>Math.min(3,(1+(cv.clientHeight-yy)*TILT.s/TILT.d)/TILT.c);
+const sq=(yy,fn)=>{if(!TILT.on)return fn();g.save();g.translate(0,yy);g.scale(1,vk(yy));g.translate(0,-yy);fn();g.restore()};
 const JYR=()=>TILT.on?TILT.jy:CFG.judgeY; // キャンバス上の判定線の高さ(割合)
 const cvX=e=>{if(!TILT.on)return e.clientX-cv.getBoundingClientRect().left; // 指の位置→キャンバス上のx(傾きの逆変換)
   const c=Math.cos(TILT.a),s=Math.sin(TILT.a),w=cv.clientWidth,sx=e.clientX-w/2,sy=e.clientY-innerHeight,Y=sy/(c+sy*s/TILT.d);
@@ -1024,12 +1027,12 @@ function draw(){
         g.closePath();g.fill();
       }
       g.globalAlpha=1;continue}
-      if(n.hrect){const q0=posAt(n,t0);pill(ox+q0.lo*lw+PX,Y(n,t0),q0.w*lw-2*PX,n.hcol||n.color||(n.hc?ST.cr:ST.sl),ph,n.hc)}
+      if(n.hrect){const q0=posAt(n,t0),yh=Y(n,t0);sq(yh,()=>pill(ox+q0.lo*lw+PX,yh,q0.w*lw-2*PX,n.hcol||n.color||(n.hc?ST.cr:ST.sl),ph,n.hc))}
       for(const tm of n.rl||[]){ // 中継点(トレース風のひし形)
         if(tm<t)continue;const yy=Y(n,tm);if(yy<-10||yy>h+10)continue;
-        const q=posAt(n,tm);diamond(ox+(q.lo+q.w/2)*lw,yy,ph*.5,ST.rl);
+        const q=posAt(n,tm);sq(yy,()=>diamond(ox+(q.lo+q.w/2)*lw,yy,ph*.5,ST.rl));
       }
-    }else if(y>-40&&y<h+40){
+    }else if(y>-40&&y<h+40){sq(y,()=>{
       if(u<1){g.globalAlpha=.25;pill(ox+n.lane*lw+PX,y,ww,col,ph);g.globalAlpha=1}
       if(n.type==='trace'&&!n.look){rr(x,y-ph*.28,ww,ph*.56,ph*.28);g.fillStyle=n.color||(n.crit?ST.cr:ST.tr);g.fill();diamond(x+ww/2,y,ph*.62,n.crit&&!n.color?ST.rlc:ST.rl)}
       else if(n.type==='damage'){
@@ -1046,7 +1049,7 @@ function draw(){
         }
         g.lineCap='butt';
       }else{pill(x,y,ww,col,ph,n.crit);if(n.type==='flick')chevron(x+ww/2,y-ph/2,rp/245*ST.chs,col)}
-    }
+    })}
   }
   { // サドプラ: レーンの上(サドン)と判定線の上(ヒドン)を覆う。落下距離(上端〜判定線)に対する割合
     const cT=Math.max(0,Math.min(100,+CFG.sudT||0))/100,cB=Math.max(0,Math.min(100,+CFG.sudB||0))/100;
@@ -1115,11 +1118,11 @@ const SETS=[
   {n:'ノーツ速度',st:[1,.1,.01],get:()=>1.65/CFG.scroll,set:v=>CFG.scroll=1.65/v,min:.5,max:12,def:1.5},
   {n:'タイミング調整(ms)',st:[100,10,1],get:()=>CFG.offset*1000,set:v=>CFG.offset=v/1000,min:-500,max:500,def:0},
   {n:'判定ラインの位置(%)',st:[10,5,1],get:()=>Math.round(CFG.judgeY*100),set:v=>CFG.judgeY=v/100,min:0,max:100,def:82},
-  {n:'斜め表示の角度(°)',st:[10,5,1],get:()=>CFG.tiltA,set:v=>CFG.tiltA=v,min:0,max:50,def:35},
-  {n:'サドプラ 上(%)',st:[10,5,1],get:()=>CFG.sudT,set:v=>CFG.sudT=v,min:0,max:100,def:0},
-  {n:'サドプラ 下(%)',st:[10,5,1],get:()=>CFG.sudB,set:v=>CFG.sudB=v,min:0,max:100,def:0},
   {n:'スライドの濃さ(0〜100)',sec:1,st:[10,1],get:()=>Math.round(bandA(false)*100),set:v=>CFG.slideA=v,min:0,max:100,def:null},
   {n:'ガイドの濃さ(0〜100)',sec:1,st:[10,1],get:()=>Math.round(bandA(true)*100),set:v=>CFG.guideA=v,min:0,max:100,def:null},
+  {n:'斜め表示の角度(°)',sec:2,st:[10,5,1],get:()=>CFG.tiltA,set:v=>CFG.tiltA=v,min:0,max:50,def:35},
+  {n:'サドプラ 上(%)',sec:2,st:[10,5,1],get:()=>CFG.sudT,set:v=>CFG.sudT=v,min:0,max:100,def:0},
+  {n:'サドプラ 下(%)',sec:2,st:[10,5,1],get:()=>CFG.sudB,set:v=>CFG.sudB=v,min:0,max:100,def:0},
 
 ];
 // 設定画面の並び: ノーツ速度 / タイミング調整 / スコア表示 / スコア表示方式 / オート / 等速 / 同時押しライン / ミラー / コンボ演出 / FAST・LATE / フリック指離し / フレームレート / 軽量描画 / FPS表示 / ノーツSE / プレイヤー名 / ユーザーデータ
@@ -1139,8 +1142,8 @@ function showSet(){
     +`<span class="val">${rnd(s.get())}</span>`
     +[...s.st].reverse().map(v=>`<button data-i="${i}" data-d="${v}">+${v}</button>`).join('')
     +`</div>`;
-  const rows=SETS.map((s,i)=>s.sec?'':rowH(s,i)).join(''),rows2=SETS.map((s,i)=>s.sec?rowH(s,i):'').join('');
-  ov.innerHTML='<div class="frame"></div><button class="bk" id="bk">'+IC("back")+'</button><div class="spw" id="spw"><div class="spc">速度確認</div><canvas id="spv"></canvas></div>'+rows+'<div class="row" style="margin-top:12px"><button class="sm on" id="calb" style="font-size:16px;padding:8px 22px">音に合わせてタイミング調整 →</button></div><div class="tgrid" style="margin-top:18px">'+tg+'</div><div class="row" style="margin-top:16px"><button class="sm on" id="seb" style="font-size:16px;padding:8px 22px">ノーツSE・音量の設定 →</button></div>'+`<div style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px 18px;margin-top:6px"><div>${rows2}</div><div style="text-align:center;margin-left:62px"><div class="spc" style="background:#a6f6fd;color:#14166e;font:700 13px AmatSans,system-ui;padding:1px 10px;border-radius:99px;margin-bottom:4px">濃さ確認</div><canvas id="bpv" style="width:84px;height:170px;border-radius:12px;box-shadow:0 0 0 3px #fff9"></canvas></div></div>`+psec()+usec()+dtg+(DEV?dsec():'')+(OLD_DEV_TOOLS?'<div class="row" style="margin-top:12px"><button class="sm on" id="wj" style="font-size:16px;padding:8px 22px">判定幅の設定(ms) →【開発者】</button></div><div class="row" style="margin-top:12px;margin-bottom:30px"><button class="sm on" id="scj" style="font-size:16px;padding:8px 22px">スコア配分の設定 →【開発者】</button></div>':'<div style="height:30px"></div>');
+  const rows=SETS.map((s,i)=>s.sec?'':rowH(s,i)).join(''),rows2=SETS.map((s,i)=>s.sec===1?rowH(s,i):'').join(''),rows3=SETS.map((s,i)=>s.sec===2?rowH(s,i):'').join('');
+  ov.innerHTML='<div class="frame"></div><button class="bk" id="bk">'+IC("back")+'</button><div class="spw" id="spw"><div class="spc">速度確認</div><canvas id="spv"></canvas></div>'+rows+'<div class="row" style="margin-top:12px"><button class="sm on" id="calb" style="font-size:16px;padding:8px 22px">音に合わせてタイミング調整 →</button></div><div class="tgrid" style="margin-top:18px">'+tg+'</div><div class="row" style="margin-top:16px"><button class="sm on" id="seb" style="font-size:16px;padding:8px 22px">ノーツSE・音量の設定 →</button></div>'+`<div style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px 18px;margin-top:6px"><div>${rows2}</div><div style="text-align:center;margin-left:62px"><div class="spc" style="background:#a6f6fd;color:#14166e;font:700 13px AmatSans,system-ui;padding:1px 10px;border-radius:99px;margin-bottom:4px">濃さ確認</div><canvas id="bpv" style="width:84px;height:170px;border-radius:12px;box-shadow:0 0 0 3px #fff9"></canvas></div></div>`+rows3+psec()+usec()+dtg+(DEV?dsec():'')+(OLD_DEV_TOOLS?'<div class="row" style="margin-top:12px"><button class="sm on" id="wj" style="font-size:16px;padding:8px 22px">判定幅の設定(ms) →【開発者】</button></div><div class="row" style="margin-top:12px;margin-bottom:30px"><button class="sm on" id="scj" style="font-size:16px;padding:8px 22px">スコア配分の設定 →【開発者】</button></div>':'<div style="height:30px"></div>');
   ov.scrollTop=keep;
   $('bk').onclick=()=>setBack();$('seb').onclick=()=>showSE('set');{const c=$('bpv');if(c){const S=CFG.scroll;paint1(c,[],0,[{d0:S*.12,d1:S*.5,g:true},{d0:S*.58,d1:S*.92,g:false}])}} // 濃さ確認: スライド(上)とガイド(下)を1本ずつ止めて見せる
   $('calb').onclick=showCal;spvStart();if(OLD_DEV_TOOLS){$('wj').onclick=showWin;$('scj').onclick=showScoreCfg}
@@ -1160,7 +1163,7 @@ function showSet(){
   });
 }
 // ===== 設定: 速度確認(右側の1レーン) と 音に合わせたタイミング調整 =====
-function lane1(c,W,H,items,flash,bands){ // 1レーンを描く。items=[{dt,col}] dt=判定線に届くまでの秒数 / flash=判定線のきらめき(0〜1)
+function lane1(c,W,H,items,flash,bands,cover){ // 1レーンを描く。items=[{dt,col}] dt=判定線に届くまでの秒数 / flash=判定線のきらめき(0〜1)
   const li=ST.li,p6=W/(1+li),T=Math.max(p6*6*.02,p6*(1-2*li)*.84),jy=H*CFG.judgeY,x0=(W-T)/2;
   const rr1=(x,y,w,hh,r)=>{r=Math.min(r,w/2,hh/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+hh,r);c.arcTo(x+w,y+hh,x,y+hh,r);c.arcTo(x,y+hh,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
   c.fillStyle=ST.bg;c.fillRect(0,0,W,H);
@@ -1180,11 +1183,17 @@ function lane1(c,W,H,items,flash,bands){ // 1レーンを描く。items=[{dt,col
     rr1((W-pw)/2,y-ph/2,pw,ph,ph/2);c.fillStyle=n.col||ST.tp;c.fill();
     const ih=ph*ST.inner;rr1((W-pw)/2+ph*.45,y-ih/2,pw-ph*.9,ih,ih/2);c.fillStyle='#fff';c.fill();
   }
+  if(cover){ // サドプラ(上=サドン / 下=判定線の上)を本番と同じ割合で覆う
+    const cT=Math.max(0,Math.min(100,+CFG.sudT||0))/100,cB=Math.max(0,Math.min(100,+CFG.sudB||0))/100,xa=x0-ST.bw/2,xb=x0+T+ST.bw/2,jb=jy-ST.jw/2;
+    c.fillStyle=ST.bg;c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=2;
+    if(cT>0){const yh=jy*cT;c.fillRect(xa,-2,xb-xa,yh+2);c.beginPath();c.moveTo(xa,yh);c.lineTo(xb,yh);c.stroke()}
+    if(cB>0){const yh=Math.min(jb,jy*(1-cB));c.fillRect(xa,yh,xb-xa,jb-yh);c.beginPath();c.moveTo(xa,yh);c.lineTo(xb,yh);c.stroke()}
+  }
 }
-function paint1(cvp,items,flash,bands){ // canvasの実寸に合わせて描く
+function paint1(cvp,items,flash,bands,cover){ // canvasの実寸に合わせて描く
   const r=cvp.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=Math.max(1,Math.round(r.width*d)),H=Math.max(1,Math.round(r.height*d));
   if(cvp.width!==W||cvp.height!==H){cvp.width=W;cvp.height=H}
-  const c=cvp.getContext('2d');c.setTransform(d,0,0,d,0,0);lane1(c,r.width,r.height,items,flash,bands);
+  const c=cvp.getContext('2d');c.setTransform(d,0,0,d,0,0);lane1(c,r.width,r.height,items,flash,bands,cover);
 }
 const SPV={raf:0};
 function spvLoop(){ // 設定画面の右側に、現在のノーツ速度で落ちてくる1レーンを出す(2拍/秒のループ)
@@ -1196,7 +1205,7 @@ function spvLoop(){ // 設定画面の右側に、現在のノーツ速度で落
     wrap.style.display='flex';wrap.style.width=Math.min(190,avail)+'px';
     const iv=.5,tau=performance.now()/1000,items=[];let fl=0;
     for(let k=Math.floor((tau-.2)/iv);k*iv<=tau+CFG.scroll+.05;k++){const dt=k*iv-tau;if(dt>-.2)items.push({dt,col:ST.tp});if(dt<=0&&dt>-.15)fl=Math.max(fl,1+dt/.15)}
-    paint1(cvp,items,fl);
+    paint1(cvp,items,fl,null,true);
   }
   SPV.raf=requestAnimationFrame(spvLoop);
 }
