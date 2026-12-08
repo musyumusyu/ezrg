@@ -145,6 +145,7 @@ button{font:inherit;cursor:pointer}
 .zck{position:absolute;z-index:3;display:flex;align-items:center;gap:3px;font-size:14px;color:#14166e}
 .zck input{width:26px;height:26px;margin:0}
 .rw{position:absolute;border-radius:44px;text-align:center;display:flex;flex-direction:column;justify-content:center;overflow:hidden;white-space:nowrap;line-height:1.15;background:linear-gradient(#b9f7c4,#a6e6ff);border:2px solid rgba(255,255,255,.7);cursor:pointer}
+.rw.hid{border:3px dashed #ff3d7f}.rw .hdt{position:absolute;left:12px;top:3px;font:700 12px/1.2 AmatSans,system-ui;color:#fff;background:#ff3d7f;border-radius:8px;padding:1px 8px;white-space:nowrap}
 .rw.c{background:linear-gradient(#e2ffb4,#a8ecff)}
 .rw small{font-size:21px;color:#222}
 .lc{position:absolute;border-radius:50%;background:radial-gradient(circle at 40% 30%,#6ffcff,#17c9e8);border:2px solid #fff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
@@ -2411,7 +2412,8 @@ async function fetchJacket(url){ // ジャケットを取得し長辺768px以内
   }catch(e){return undefined}
 }
 function rebuildSongs(){ // ダウンロード曲があればそれを選曲に出す(デモ曲は開発者モードのときだけ末尾に残す)
-  const dl=STORE.filter(r=>!r.hide).slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(r=>({id:r.id,title:r.title,yomi:r.yomi,tags:r.tags,bpm:r.bpm,designer:r.designer,hue:r.hue,pv:r.pv,lv:r.lv,jacket:jacketSrc(r),jz:r.jz,jx:r.jx,jy:r.jy,hex:r.hex,impl:Object.values(r.lv).some(v=>v>0)?undefined:false,store:true,data:{charts:r.charts}}));
+  const dl=STORE.filter(r=>DEV||!r.hide).slice() // 開発者モードでは、非表示設定の曲も出す(選曲画面で印を付ける)
+    .sort((a,b)=>(a.order||0)-(b.order||0)).map(r=>({id:r.id,title:r.title,yomi:r.yomi,tags:r.tags,bpm:r.bpm,designer:r.designer,hue:r.hue,pv:r.pv,lv:r.lv,jacket:jacketSrc(r),jz:r.jz,jx:r.jx,jy:r.jy,hex:r.hex,hid:!!r.hide,impl:Object.values(r.lv).some(v=>v>0)?undefined:false,store:true,data:{charts:r.charts}}));
   SONGS.length=0;SONGS.push(...(dl.length?[]:DEMO_SONGS),...dl,...(dl.length&&DEV?DEMO_SONGS:[]));
   infoC.clear();
 }
@@ -2980,7 +2982,7 @@ function renderSel(){
     const t=selVis[ix];
     const [x,y,w,hh]=ROWPOS[d],dd=SS.diff,lv=t.lv[dd],inf=songInfo(t,dd),nc=!hasChart(t,dd);
     const mx=d?32:46,fs=Math.max(20,Math.min(mx,(w-40)/Math.max(textW(t.title),4))),dia=d?56:68,cx=x-(d?100:83);
-    h+=`<div class="rw ${d?'':'c'}" data-d="${d}" style="left:${x}px;top:${y-hh/2}px;width:${w}px;height:${hh}px"><div style="font-size:${fs}px">${esc(t.title)}</div><small style="font-size:${d?18:22}px">BPM ${t.bpm}　演奏時間 ${inf.time}</small></div>`
+    h+=`<div class="rw ${d?'':'c'}${t.hid?' hid':''}" data-d="${d}" style="left:${x}px;top:${y-hh/2}px;width:${w}px;height:${hh}px">${t.hid?`<span class="hdt">${d?'非表示曲':'非表示曲(通常は表示されません)'}</span>`:''}<div style="font-size:${fs}px">${esc(t.title)}</div><small style="font-size:${d?18:22}px">BPM ${t.bpm}　演奏時間 ${inf.time}</small></div>`
       +`<div class="lc${nc?' nc':''}" data-d="${d}" style="left:${cx}px;top:${y-dia/2}px;width:${dia}px;height:${dia}px">${nc?'':'<small>レベル</small>'}<b style="font-size:${nc?(d?16:20):(d?26:34)}px">${nc?'未実装':lvTxt(lv,dd)}</b></div>`
       +(!nc&&lvDec(lv,dd)?`<div class="ld" data-d="${d}" style="left:${cx+dia/2-24}px;top:${y+dia/2-4}px">${lvDec(lv,dd)}</div>`:'');
   }
