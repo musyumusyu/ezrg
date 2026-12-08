@@ -978,7 +978,9 @@ function draw(){
     const x0=ox+i*lw+IN,bw=lw-2*IN;g.fillStyle=ST.lane;g.fillRect(x0,0,bw,h);
     if(held[i]>0){g.fillStyle='rgba(255,255,255,.16)';g.fillRect(x0,0,bw,h)}
   }
-  if(TP.length){g.save();g.beginPath();tpPath();g.clip();g.clearRect(0,0,w,h);g.restore()} // 斜め表示: 板の範囲だけレーンの塗りを抜き、後ろの板を見せる(ノーツ・判定線はこの上に描く)
+  if(TP.length){g.save();g.beginPath();tpPath();g.clip(); // 斜め表示: 板の範囲のうち、レーンの間と外側(黒い部分・縁)だけ透明にして後ろの板を見せる。レーンそのもの(キービーム等)には触れない
+    let xs=0;for(let i=0;i<=L;i++){const xe=i<L?ox+i*lw+IN:w;if(xe>xs)g.clearRect(xs,-2,xe-xs,h+4);xs=ox+i*lw+IN+lw-2*IN}
+    g.restore()}
   g.save();g.beginPath();g.rect(0,0,w,h);pnPath();tpPath();g.clip('evenodd'); // 縁は灰色の部分には引かない(斜め表示では、画面上の板と重なる部分)
   for(let i=0;i<L;i++){const x0=ox+i*lw+IN,bw=lw-2*IN;g.fillStyle=LC[i%4];g.fillRect(x0-ST.bw/2,0,ST.bw,h);g.fillRect(x0+bw-ST.bw/2,0,ST.bw,h)}
   g.restore();
@@ -1069,7 +1071,8 @@ function draw(){
       hbg.clearRect(0,0,HW,HH);hbg.fillStyle=ST.bg;hbg.fillRect(0,0,HW,HH);
       const P=panelRects(HW,HH,lw0),r0=16;
       const pp2=q=>{hbg.moveTo(q[0]+q[4],q[1]);hbg.arcTo(q[0]+q[2],q[1],q[0]+q[2],q[1]+q[3],q[4]);hbg.arcTo(q[0]+q[2],q[1]+q[3],q[0],q[1]+q[3],q[4]);hbg.arcTo(q[0],q[1]+q[3],q[0],q[1],q[4]);hbg.arcTo(q[0],q[1],q[0]+q[2],q[1],q[4]);hbg.closePath()};
-      hbg.save();hbg.globalAlpha=1;hbg.fillStyle=ST.lane;hbg.beginPath();P.forEach(pp2);hbg.fill();hbg.lineWidth=ST.bw;
+      hbg.save();hbg.globalAlpha=1;hbg.fillStyle=ST.lane;hbg.beginPath();P.map(q=>[q[0]-2,q[1]-2,q[2]+4,q[3]+4,q[4]+2]).forEach(pp2);hbg.fill(); // 塗りは2pxだけ大きく(くり抜きとの境目に黒い線が出ないように)
+      hbg.lineWidth=ST.bw;
       hbg.save();hbg.beginPath();hbg.rect(-9,-9,HW+18,HH+18); // 縁どりはレーンの上には引かない(通常表示と同じ): 傾けたレーンの範囲を画面上へ投影して除く
       for(let i=0;i<L;i++){const xa=ox+i*lw+IN-ST.bw/2,xb=xa+lw-2*IN+ST.bw;
         [[xa,0],[xb,0],[xb,h],[xa,h]].map(([X,Yc])=>{const Y=Yc-h,k=1-Y*TILT.s/TILT.d;return [HW/2+(X-w/2)/k,HH+Y*TILT.c/k]}).forEach((pt,j)=>j?hbg.lineTo(pt[0],pt[1]):hbg.moveTo(pt[0],pt[1]));hbg.closePath()}
