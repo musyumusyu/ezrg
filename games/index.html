@@ -412,7 +412,7 @@ let L=4,notes=[],song0=0,ctx=null,run=false,end=0,custom=null,msg='',audioBuf=nu
 let TM=[],SC=new Map(),bars=[],barSet=new Set();
 let autoRun=false,brk=0,nonP=0,lastFL=null,SM={W:0,unit:0}; // オート中か / コンボ切れ回数 / perfect以外の回数 / スコア配分(重み合計・1重みあたりの点)
 let cnt={},late=0,fast=0,fin0=0,combo=0,maxCombo=0,score=0,lostS=0,last='',lastT=-9,held=[],ptr=new Map(),pp=new Map();
-const cv=document.getElementById('c'),g=cv.getContext('2d',{alpha:false}),ov=document.getElementById('ov');
+const cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov');
 function fit(){const d=CFG.lite?1:Math.min(2,devicePixelRatio||1); // 解像度は最大2倍まで(3倍の端末で重くなるため)
   cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d;g.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',fit);fit();
@@ -1069,9 +1069,13 @@ function draw(){
       hbg.clearRect(0,0,HW,HH);hbg.fillStyle=ST.bg;hbg.fillRect(0,0,HW,HH);
       const P=panelRects(HW,HH,lw0),r0=16;
       const pp2=q=>{hbg.moveTo(q[0]+q[4],q[1]);hbg.arcTo(q[0]+q[2],q[1],q[0]+q[2],q[1]+q[3],q[4]);hbg.arcTo(q[0]+q[2],q[1]+q[3],q[0],q[1]+q[3],q[4]);hbg.arcTo(q[0],q[1]+q[3],q[0],q[1],q[4]);hbg.arcTo(q[0],q[1],q[0]+q[2],q[1],q[4]);hbg.closePath()};
-      hbg.save();hbg.globalAlpha=1;hbg.fillStyle=ST.lane;hbg.beginPath();P.forEach(pp2);hbg.fill();hbg.globalAlpha=1;hbg.lineWidth=ST.bw;
+      hbg.save();hbg.globalAlpha=1;hbg.fillStyle=ST.lane;hbg.beginPath();P.forEach(pp2);hbg.fill();hbg.lineWidth=ST.bw;
+      hbg.save();hbg.beginPath();hbg.rect(-9,-9,HW+18,HH+18); // 縁どりはレーンの上には引かない(通常表示と同じ): 傾けたレーンの範囲を画面上へ投影して除く
+      for(let i=0;i<L;i++){const xa=ox+i*lw+IN-ST.bw/2,xb=xa+lw-2*IN+ST.bw;
+        [[xa,0],[xb,0],[xb,h],[xa,h]].map(([X,Yc])=>{const Y=Yc-h,k=1-Y*TILT.s/TILT.d;return [HW/2+(X-w/2)/k,HH+Y*TILT.c/k]}).forEach((pt,j)=>j?hbg.lineTo(pt[0],pt[1]):hbg.moveTo(pt[0],pt[1]));hbg.closePath()}
+      hbg.clip('evenodd');
       for(const q of P){const gr=hbg.createLinearGradient(q[0],0,q[0]+q[2],0),cl=LC[0],cr=LC[(L-1)%4];gr.addColorStop(0,cl);gr.addColorStop(.5,cl);gr.addColorStop(.5,cr);gr.addColorStop(1,cr);hbg.strokeStyle=gr;hbg.beginPath();pp2(q);hbg.stroke()} // 縁どり: 左半分=左端レーンの縁の色 / 右半分=右端レーンの縁の色
-      hbg.restore()}
+      hbg.restore();hbg.restore()}
     hg.shadowColor='rgba(0,0,0,.7)';hg.shadowBlur=8}
   G.textAlign='center';
   const cy=HH*.6,age=t-lastT;
