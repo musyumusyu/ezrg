@@ -951,7 +951,7 @@ function tiltSync(){
   const a=A*Math.PI/180,c=Math.cos(a),s=Math.sin(a),d=H*2.4,sy=-(1-J)*H,Y=sy/(c+sy*s/d),Yt=-H/(c-H*s/d),th=Math.ceil(Math.max(H,-Yt)*1.02); // th=画面の上端まで届く高さ
   Object.assign(TILT,{a,c,s,on:true,th,d,jy:(th+Y)/th}); // 判定線が画面の judgeY に映る位置
   cv.style.cssText=`position:fixed;left:0;bottom:0;width:100%;height:${th}px;transform-origin:50% 100%;transform:perspective(${d}px) rotateX(${A}deg);`;fit();
-  {const q=CFG.lite?1:Math.min(2,devicePixelRatio||1);hc.style.display='block';hc.style.width=W+'px';hc.style.height=H+'px';hc.width=Math.round(W*q);hc.height=Math.round(H*q);hg.setTransform(q,0,0,q,0,0);hb.style.display='block';hb.style.width=W+'px';hb.style.height=H+'px';hb.width=hc.width;hb.height=hc.height;hbg.setTransform(q,0,0,q,0,0)} // 文字用の正面向きキャンバス
+  {const q=CFG.lite?1:Math.min(2,devicePixelRatio||1);hc.style.display='block';hc.style.width=W+'px';hc.style.height=H+'px';hc.width=Math.round(W*q);hc.height=Math.round(H*q);hg.setTransform(q,0,0,q,0,0);} // 文字用の正面向きキャンバス
 }
 function tiltOff(){if(TILT.on||cv.style.cssText){TILT.on=false;cv.style.cssText='';fit()}hc.style.display='none';hb.style.display='none';TILT.key=''} // プレイ終了時に元へ戻す
 // 斜め表示のノーツ潰れ補正: 奥ほど縦に縮むぶん、ノーツをその位置の縮み率の逆数だけ縦に伸ばして描く
@@ -964,42 +964,30 @@ const cvX=e=>{if(!TILT.on)return e.clientX-cv.getBoundingClientRect().left; // �
 function draw(){
   tiltSync();
   const w=cv.clientWidth,h=cv.clientHeight,jy=h*JYR(),GM=geom(w),lw=GM.lp,ox=GM.ox,rp=GM.rp,lw0=w/L,K=1,t=T(),IN=GM.IN,PX=GM.PX,BX=GM.BX,ph=Math.max(10,Math.min(rp*ST.nh,70)),LC=[ST.lc0,ST.lc1,ST.lc2,ST.lc3];
-  // 判定・コンボ・板の基準サイズ: 板は「真ん中の2レーン」の幅に収め(斜め表示では、板の高さでの傾いたレーン幅)、文字はそれに比例させる=画面サイズが変わっても釣り合いが同じ
-  let W2=2*lw;if(TILT.on){const sy=innerHeight*.6-innerHeight,Y=sy/(TILT.c+sy*TILT.s/TILT.d);W2=2*lw/(1-Y*TILT.s/TILT.d)}
-  let W2s=W2;if(TILT.on){const sy=-innerHeight,Y=sy/(TILT.c+sy*TILT.s/TILT.d);W2s=2*lw/(1-Y*TILT.s/TILT.d)} // スコアは画面の一番上にあるので、そこでの(より細く見える)2レーン幅
-  const PW=Math.max(40,W2-ST.bw*2),SPW=Math.max(40,Math.min(PW,W2s-ST.bw*2)),U=PW/4.2*(ST.jt/80); // U=判定文字の大きさ(板の幅=U×4.2。ST.jtは倍率として効く)
+  // ===== 架け橋の基準: 真ん中のレーン(偶数なら2本・奇数なら3本)の幅。判定・コンボ・スコアの文字の大きさは、その幅(斜め表示では、その高さでの見かけの幅)に比例させる =====
+  const ca=L%2?(L-1)/2-1:L/2-1,cb=L%2?(L-1)/2+1:L/2,xL=ox+ca*lw+IN,xR=ox+(cb+1)*lw-IN;
+  const s2c=py=>{if(!TILT.on)return py;const sy=py-innerHeight,Y=sy/(TILT.c+sy*TILT.s/TILT.d);return h+Y}; // 画面のy→キャンバスのy
+  const kxAt=yc=>TILT.on?1/(1-(yc-h)*TILT.s/TILT.d):1; // キャンバスのyでの横の縮尺(斜め表示で奥ほど細く見える)
+  const HH0=TILT.on?innerHeight:h,cy0=HH0*.6,TW=xR-xL-ST.bw*2;
+  const PW=Math.max(40,TW*kxAt(s2c(cy0))),U=PW/4.2*(ST.jt/80); // U=判定文字の大きさ(文字を置ける幅=U×4.2。ST.jtは倍率として効く)
+  const ls=Math.max(10,U*.275),ns=Math.max(12,U*.6*ST.cs/.24);
+  const SPW=Math.max(40,TW*kxAt(s2c(12))),sfs=Math.max(9,Math.min(22,SPW/8)); // スコアは画面の一番上にあるので、そこでの見かけの幅
+  const BR=[[s2c(cy0-U*(CFG.flDisp?1.5:1.05)),s2c(cy0+ls*1.8+ns*.95+ns*.22)]];if(CFG.showScore)BR.push([-6,s2c(sfs*2.4)]); // 架け橋をかける高さ(キャンバス上): コンボ/判定の所と、スコアの所
   const scr=CFG.scroll*(PRAC&&PRAC.keep&&cur?PR:1); // 練習で「落下速度を変えない」のとき、曲の速度に合わせて見える範囲を伸縮
   const sn=new Map(),Y=(n,x)=>{const k=n.sc;if(!sn.has(k))sn.set(k,spos(k,t));return jy-(spos(k,x)-sn.get(k))/scr*jy};
-  if(TILT.on)g.clearRect(0,0,w,h);else{g.fillStyle=ST.bg;g.fillRect(0,0,w,h)} // 斜め表示では背景と板を、傾けたレーンの後ろ(hb)に描く
-  // コンボ・判定・スコアの文字の裏: レーンと同じグレーを敷き、その範囲だけレーンの縁を消して、左右のレーンの縁の色を半々にした縁どりをつける
-  const panelRects=(W0,H0)=>{ // コンボ等の裏の板の位置(画面座標)。通常表示はキャンバス上、斜め表示は画面上で使う
-    const cy0=H0*.6,ls0=Math.max(10,U*.275),ns0=Math.max(12,U*.6*ST.cs/.24),r0=Math.max(8,Math.min(16,U*.2)),pw=Math.min(PW,U*4.2);
-    const top=cy0-U*(CFG.flDisp?1.5:1.05),bot=cy0+ls0*1.8+ns0*.95+ns0*.22;
-    const P=[[(W0-pw)/2,top,pw,bot-top,r0]];if(CFG.showScore){const sw=SPW,fs=Math.max(9,Math.min(22,SPW/8));P.push([(W0-sw)/2,-16,sw,16+fs*2.4,16])} // スコアの板も真ん中2レーンの幅まで
-    return P};
-  const PNL=TILT.on?[]:panelRects(w,h);
-  // 斜め表示: 画面上の板の範囲を、傾けたキャンバス上の座標へ逆変換した多角形(板と重なる部分だけレーンの縁を消すのに使う)
-  const TP=TILT.on?panelRects(innerWidth,innerHeight).map(q=>{const [x,y,ww,hh,r]=q,pts=[];
-    for(const [cx,cy,a0] of [[x+ww-r,y+r,-90],[x+ww-r,y+hh-r,0],[x+r,y+hh-r,90],[x+r,y+r,180]])for(let k=0;k<=6;k++){const an=(a0+k*15)*Math.PI/180;pts.push([cx+r*Math.cos(an),cy+r*Math.sin(an)])}
-    return pts.map(([px,py])=>{const sy=py-innerHeight,Y=sy/(TILT.c+sy*TILT.s/TILT.d);return [w/2+(px-w/2)*(1-Y*TILT.s/TILT.d),h+Y]})}):[];
-  const tpPath=()=>{for(const pts of TP){pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath()}};
-  const pnPath=(ls=PNL)=>{for(const q of ls){g.moveTo(q[0]+q[4],q[1]);g.arcTo(q[0]+q[2],q[1],q[0]+q[2],q[1]+q[3],q[4]);g.arcTo(q[0]+q[2],q[1]+q[3],q[0],q[1]+q[3],q[4]);g.arcTo(q[0],q[1]+q[3],q[0],q[1],q[4]);g.arcTo(q[0],q[1],q[0]+q[2],q[1],q[4]);g.closePath()}};
-  g.fillStyle=ST.lane;g.beginPath();pnPath();g.fill();
+  g.fillStyle=ST.bg;g.fillRect(0,0,w,h);
   for(let i=0;i<L;i++){
     const x0=ox+i*lw+IN,bw=lw-2*IN;g.fillStyle=ST.lane;g.fillRect(x0,0,bw,h);
     if(held[i]>0){g.fillStyle='rgba(255,255,255,.16)';g.fillRect(x0,0,bw,h)}
   }
-  if(TP.length){g.save();g.beginPath();tpPath();g.clip(); // 斜め表示: 板の範囲のうち、レーンの間と外側(黒い部分・縁)だけ透明にして後ろの板を見せる。レーンそのもの(キービーム等)には触れない
-    let xs=0;for(let i=0;i<=L;i++){const xe=i<L?ox+i*lw+IN:w;if(xe>xs)g.clearRect(xs,-2,xe-xs,h+4);xs=ox+i*lw+IN+lw-2*IN}
-    g.restore()}
-  g.save();g.beginPath();g.rect(0,0,w,h);pnPath();tpPath();g.clip('evenodd'); // 縁は灰色の部分には引かない(斜め表示では、画面上の板と重なる部分)
+  // 架け橋: 文字の高さの所だけ、真ん中のレーンの間(黒い隙間と縁の線)をレーンと同じ色でつなぐ。上下の縁は、左右のレーンの縁の色でレーンの縁とつなげる
+  const gapR=i=>[ox+(i+1)*lw-IN-ST.bw/2,2*IN+ST.bw]; // i番目とi+1番目のレーンの間(縁の線を含む)
+  g.fillStyle=ST.lane;for(const [y0,y1] of BR)for(let i=ca;i<cb;i++){const [gx,gw]=gapR(i);g.fillRect(gx,y0,gw,y1-y0)}
+  g.save();g.beginPath();g.rect(-9,-99,w+18,h+198);for(const [y0,y1] of BR)for(let i=ca;i<cb;i++){const [gx,gw]=gapR(i);g.rect(gx,y0,gw,y1-y0)}g.clip('evenodd'); // 架け橋の所では、つないだレーンの間の縁を引かない
   for(let i=0;i<L;i++){const x0=ox+i*lw+IN,bw=lw-2*IN;g.fillStyle=LC[i%4];g.fillRect(x0-ST.bw/2,0,ST.bw,h);g.fillRect(x0+bw-ST.bw/2,0,ST.bw,h)}
   g.restore();
-  { // 縁どり(左半分=いちばん左のレーンの縁の色 / 右半分=いちばん右のレーンの縁の色)
-    const cl=LC[0],cr=LC[(L-1)%4];g.save();g.lineWidth=ST.bw;
-    g.beginPath();g.rect(-9,-99,w+18,h+198);for(let i=0;i<L;i++){const x0=ox+i*lw+IN;g.rect(x0-ST.bw/2,-99,lw-2*IN+ST.bw,h+198)}g.clip('evenodd'); // レーンの上には枠を重ねない(レーンの無い部分だけ)
-    for(const q of PNL){const gr=g.createLinearGradient(q[0],0,q[0]+q[2],0);gr.addColorStop(0,cl);gr.addColorStop(.5,cl);gr.addColorStop(.5,cr);gr.addColorStop(1,cr);g.strokeStyle=gr;g.beginPath();pnPath([q]);g.stroke()}
-    g.restore()}
+  {const cl=LC[ca%4],cr=LC[cb%4],xm=(xL+xR)/2,xa=xL-ST.bw/2,xb=xR+ST.bw/2; // 架け橋の上下の縁(左半分=左のレーンの縁の色 / 右半分=右のレーンの縁の色)
+    for(const [y0,y1] of BR)for(const yy of [y0,y1]){if(yy<0)continue;const th=ST.bw*(TILT.on?vk(yy):1);g.fillStyle=cl;g.fillRect(xa,yy-th/2,xm-xa,th);g.fillStyle=cr;g.fillRect(xm,yy-th/2,xb-xm,th)}}
   g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1;
   const s0=spos(0,t);
   for(const bt of bars){const yb=jy-(spos(0,bt)-s0)/scr*jy;if(yb>0&&yb<h){g.beginPath();g.moveTo(0,yb);g.lineTo(w,yb);g.stroke()}}
@@ -1077,20 +1065,7 @@ function draw(){
       if(cB>0){const yh=h*(1-cB);g.fillRect(xa,yh,xb-xa,h-yh+2);g.beginPath();g.moveTo(xa,yh);g.lineTo(xb,yh);g.stroke()}}}
   // 文字は、斜め表示のときだけ正面向きの別キャンバス(hg)に描く
   const tl=TILT.on,G=tl?hg:g,HW=tl?innerWidth:w,HH=tl?innerHeight:h;
-  if(tl){hg.clearRect(0,0,HW,HH);
-    { // 文字の裏のレーン色の板(正面向き)。レーンの後ろに置く
-      hbg.clearRect(0,0,HW,HH);hbg.fillStyle=ST.bg;hbg.fillRect(0,0,HW,HH);
-      const P=panelRects(HW,HH),r0=16;
-      const pp2=q=>{hbg.moveTo(q[0]+q[4],q[1]);hbg.arcTo(q[0]+q[2],q[1],q[0]+q[2],q[1]+q[3],q[4]);hbg.arcTo(q[0]+q[2],q[1]+q[3],q[0],q[1]+q[3],q[4]);hbg.arcTo(q[0],q[1]+q[3],q[0],q[1],q[4]);hbg.arcTo(q[0],q[1],q[0]+q[2],q[1],q[4]);hbg.closePath()};
-      hbg.save();hbg.globalAlpha=1;hbg.fillStyle=ST.lane;hbg.beginPath();P.map(q=>[q[0]-2,q[1]-2,q[2]+4,q[3]+4,q[4]+2]).forEach(pp2);hbg.fill(); // 塗りは2pxだけ大きく(くり抜きとの境目に黒い線が出ないように)
-      hbg.lineWidth=ST.bw;
-      hbg.save();hbg.beginPath();hbg.rect(-9,-9,HW+18,HH+18); // 縁どりはレーンの上には引かない(通常表示と同じ): 傾けたレーンの範囲を画面上へ投影して除く
-      for(let i=0;i<L;i++){const xa=ox+i*lw+IN-ST.bw/2,xb=xa+lw-2*IN+ST.bw;
-        [[xa,0],[xb,0],[xb,h],[xa,h]].map(([X,Yc])=>{const Y=Yc-h,k=1-Y*TILT.s/TILT.d;return [HW/2+(X-w/2)/k,HH+Y*TILT.c/k]}).forEach((pt,j)=>j?hbg.lineTo(pt[0],pt[1]):hbg.moveTo(pt[0],pt[1]));hbg.closePath()}
-      hbg.clip('evenodd');
-      for(const q of P){const gr=hbg.createLinearGradient(q[0],0,q[0]+q[2],0),cl=LC[0],cr=LC[(L-1)%4];gr.addColorStop(0,cl);gr.addColorStop(.5,cl);gr.addColorStop(.5,cr);gr.addColorStop(1,cr);hbg.strokeStyle=gr;hbg.beginPath();pp2(q);hbg.stroke()} // 縁どり: 左半分=左端レーンの縁の色 / 右半分=右端レーンの縁の色
-      hbg.restore();hbg.restore()}
-    hg.shadowColor='rgba(0,0,0,.7)';hg.shadowBlur=8}
+  if(tl){hg.clearRect(0,0,HW,HH);hg.shadowColor='rgba(0,0,0,.7)';hg.shadowBlur=8}
   G.textAlign='center';
   const cy=HH*.6,age=t-lastT;
   if(age<.7&&last){const k=Math.max(0,1-age/.25),sz=U*(.5+.5*k);G.font=`${sz}px AmatSans,system-ui`;
@@ -1099,11 +1074,10 @@ function draw(){
     if(CFG.flDisp&&lastFL){ // perfect以外: 判定名の上に fast/late(リザルトと同じ色・書体。暗い背景でも読めるよう白フチ付き)
       G.save();G.font=`${Math.max(12,sz*.42)}px AmatSerif,Georgia,serif`;G.lineJoin='round';G.lineWidth=3;G.strokeStyle='#fff';G.fillStyle=lastFL==='late'?'red':'#2255ff';
       G.strokeText(lastFL,HW/2,cy-sz*.95);G.fillText(lastFL,HW/2,cy-sz*.95);G.restore()}}
-  const ls=Math.max(10,U*.275),ns=Math.max(12,U*.6*ST.cs/.24); // COMBO文字・コンボ数字も基準サイズUに比例
   G.font=`${ls}px AmatSerif,Georgia,serif`;G.fillStyle=ST.cl;G.fillText('COMBO',HW/2,cy+ls*1.8);
   const fx=CFG.comboFx&&!pv&&brk===0?(nonP===0?'ap':!(cnt.good>0)?'ag':'fc'):null,by=cy+ls*1.8+ns*.95; // AP継続=青紫 / オールグレート継続=金〜緑 / フルコン継続=ピンク〜オレンジ
   G.font=`${ns}px AmatSerif,Georgia,serif`;G.fillStyle=fx?comboGrad(fx,by-ns*.75,by,G):ST.cn;G.fillText(combo,HW/2,by);G.fillStyle=ST.cn;
-  if(CFG.showScore){const fs=Math.max(9,Math.min(22,SPW/8));G.font=`${fs}px AmatSans,system-ui`;G.fillText('SCORE '+(CFG.scoreMode==='sub'?Math.max(0,Math.round(1e6-lostS)):Math.floor(score)),HW/2,fs*1.6)} // コンボボーナス(FC/AP)は含めない
+  if(CFG.showScore){const fs=sfs;G.font=`${fs}px AmatSans,system-ui`;G.fillText('SCORE '+(CFG.scoreMode==='sub'?Math.max(0,Math.round(1e6-lostS)):Math.floor(score)),HW/2,fs*1.6)} // コンボボーナス(FC/AP)は含めない
   if(BT&&BT.play&&CFG.btPts)btHud(w,h);
   if(CFG.fps){G.font='12px AmatSans,system-ui';G.textAlign='left';G.fillStyle='#fff';G.fillText(FP.v+' fps',6,HH-8);G.textAlign='center'}
   if(t>end-2){ // 終了演出: ALL PERFECT / FULL COMBO / Live Clear
