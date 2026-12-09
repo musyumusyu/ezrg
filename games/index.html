@@ -970,7 +970,7 @@ function draw(){
   const kxAt=yc=>TILT.on?1/(1-(yc-h)*TILT.s/TILT.d):1; // キャンバスのyでの横の縮尺(斜め表示で奥ほど細く見える)
   const HH0=TILT.on?innerHeight:h,cy0=HH0*.6,TW=xR-xL-ST.bw*2;
   const PW=Math.max(40,TW*kxAt(s2c(cy0))),U=PW/4.2*(ST.jt/80); // U=判定文字の大きさ(文字を置ける幅=U×4.2。ST.jtは倍率として効く)
-  const ls=Math.max(10,U*.275),ns=Math.max(12,U*.6*ST.cs/.24);
+  const ls=Math.max(10,U*.275),ns=Math.max(12,U*.7*ST.cs/.24);
   const SPW=Math.max(40,TW*kxAt(s2c(12))),sfs=Math.max(9,Math.min(22,SPW/8)); // スコアは画面の一番上にあるので、そこでの見かけの幅
   const BR=[[s2c(cy0-U*(CFG.flDisp?1.5:1.05)),s2c(cy0+ls*1.8+ns*.95+ns*.22)]];if(CFG.showScore)BR.push([-6,s2c(sfs*2.4)]); // 架け橋をかける高さ(キャンバス上): コンボ/判定の所と、スコアの所
   const scr=CFG.scroll*(PRAC&&PRAC.keep&&cur?PR:1); // 練習で「落下速度を変えない」のとき、曲の速度に合わせて見える範囲を伸縮
