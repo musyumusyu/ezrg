@@ -966,7 +966,8 @@ function draw(){
   const w=cv.clientWidth,h=cv.clientHeight,jy=h*JYR(),GM=geom(w),lw=GM.lp,ox=GM.ox,rp=GM.rp,lw0=w/L,K=1,t=T(),IN=GM.IN,PX=GM.PX,BX=GM.BX,ph=Math.max(10,Math.min(rp*ST.nh,70)),LC=[ST.lc0,ST.lc1,ST.lc2,ST.lc3];
   // 判定・コンボ・板の基準サイズ: 板は「真ん中の2レーン」の幅に収め(斜め表示では、板の高さでの傾いたレーン幅)、文字はそれに比例させる=画面サイズが変わっても釣り合いが同じ
   let W2=2*lw;if(TILT.on){const sy=innerHeight*.6-innerHeight,Y=sy/(TILT.c+sy*TILT.s/TILT.d);W2=2*lw/(1-Y*TILT.s/TILT.d)}
-  const PW=Math.max(40,W2-ST.bw*2),U=PW/4.2*(ST.jt/80); // U=判定文字の大きさ(板の幅=U×4.2。ST.jtは倍率として効く)
+  let W2s=W2;if(TILT.on){const sy=-innerHeight,Y=sy/(TILT.c+sy*TILT.s/TILT.d);W2s=2*lw/(1-Y*TILT.s/TILT.d)} // スコアは画面の一番上にあるので、そこでの(より細く見える)2レーン幅
+  const PW=Math.max(40,W2-ST.bw*2),SPW=Math.max(40,Math.min(PW,W2s-ST.bw*2)),U=PW/4.2*(ST.jt/80); // U=判定文字の大きさ(板の幅=U×4.2。ST.jtは倍率として効く)
   const scr=CFG.scroll*(PRAC&&PRAC.keep&&cur?PR:1); // 練習で「落下速度を変えない」のとき、曲の速度に合わせて見える範囲を伸縮
   const sn=new Map(),Y=(n,x)=>{const k=n.sc;if(!sn.has(k))sn.set(k,spos(k,t));return jy-(spos(k,x)-sn.get(k))/scr*jy};
   if(TILT.on)g.clearRect(0,0,w,h);else{g.fillStyle=ST.bg;g.fillRect(0,0,w,h)} // 斜め表示では背景と板を、傾けたレーンの後ろ(hb)に描く
@@ -974,7 +975,7 @@ function draw(){
   const panelRects=(W0,H0)=>{ // コンボ等の裏の板の位置(画面座標)。通常表示はキャンバス上、斜め表示は画面上で使う
     const cy0=H0*.6,ls0=Math.max(10,U*.275),ns0=Math.max(12,U*.6*ST.cs/.24),r0=Math.max(8,Math.min(16,U*.2)),pw=Math.min(PW,U*4.2);
     const top=cy0-U*(CFG.flDisp?1.5:1.05),bot=cy0+ls0*1.8+ns0*.95+ns0*.22;
-    const P=[[(W0-pw)/2,top,pw,bot-top,r0]];if(CFG.showScore){const sw=pw,fs=Math.max(9,Math.min(22,PW/8));P.push([(W0-sw)/2,-16,sw,16+fs*2.4,16])} // スコアの板も真ん中2レーンの幅まで
+    const P=[[(W0-pw)/2,top,pw,bot-top,r0]];if(CFG.showScore){const sw=SPW,fs=Math.max(9,Math.min(22,SPW/8));P.push([(W0-sw)/2,-16,sw,16+fs*2.4,16])} // スコアの板も真ん中2レーンの幅まで
     return P};
   const PNL=TILT.on?[]:panelRects(w,h);
   // 斜め表示: 画面上の板の範囲を、傾けたキャンバス上の座標へ逆変換した多角形(板と重なる部分だけレーンの縁を消すのに使う)
@@ -1102,7 +1103,7 @@ function draw(){
   G.font=`${ls}px AmatSerif,Georgia,serif`;G.fillStyle=ST.cl;G.fillText('COMBO',HW/2,cy+ls*1.8);
   const fx=CFG.comboFx&&!pv&&brk===0?(nonP===0?'ap':!(cnt.good>0)?'ag':'fc'):null,by=cy+ls*1.8+ns*.95; // AP継続=青紫 / オールグレート継続=金〜緑 / フルコン継続=ピンク〜オレンジ
   G.font=`${ns}px AmatSerif,Georgia,serif`;G.fillStyle=fx?comboGrad(fx,by-ns*.75,by,G):ST.cn;G.fillText(combo,HW/2,by);G.fillStyle=ST.cn;
-  if(CFG.showScore){const fs=Math.max(9,Math.min(22,PW/8));G.font=`${fs}px AmatSans,system-ui`;G.fillText('SCORE '+(CFG.scoreMode==='sub'?Math.max(0,Math.round(1e6-lostS)):Math.floor(score)),HW/2,fs*1.6)} // コンボボーナス(FC/AP)は含めない
+  if(CFG.showScore){const fs=Math.max(9,Math.min(22,SPW/8));G.font=`${fs}px AmatSans,system-ui`;G.fillText('SCORE '+(CFG.scoreMode==='sub'?Math.max(0,Math.round(1e6-lostS)):Math.floor(score)),HW/2,fs*1.6)} // コンボボーナス(FC/AP)は含めない
   if(BT&&BT.play&&CFG.btPts)btHud(w,h);
   if(CFG.fps){G.font='12px AmatSans,system-ui';G.textAlign='left';G.fillStyle='#fff';G.fillText(FP.v+' fps',6,HH-8);G.textAlign='center'}
   if(t>end-2){ // 終了演出: ALL PERFECT / FULL COMBO / Live Clear
