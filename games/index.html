@@ -836,12 +836,12 @@ function update(){
     if(n.done)continue;
     if(n.type==='tap'||n.type==='flick'){
       if(n.pd!==undefined){if(t>=n.t){n.done=true;judge('perfect',hcOf(n),undefined,catN(n));se(n)}} // 早く擦った分は判定タイミング丁度で確定
-      else if(t>n.t+WC[n.type].miss[1]){n.done=n.head=true;judge('miss')}
+      else if(t>n.t+WC[n.type].miss[1]){n.done=n.head=true;judge('miss',hcOf(n),undefined,catN(n))}
     }else if(n.type==='trace'){
       const h=WC.trace.hit;
       if(!n.la&&t>=n.t-h[0]&&hd(n))n.la=true; // 早く触れていたら「丁度に触れた」ことにして待つ
       if(n.la){if(t>=n.t){n.done=true;judge('perfect',hcOf(n),undefined,catN(n));se(n)}}
-      else if(t>n.t+h[1]){n.done=true;judge('miss')}
+      else if(t>n.t+h[1]){n.done=true;judge('miss',hcOf(n),undefined,catN(n))}
     }else if(n.type==='damage'){
       const h=WC.damage.hit; // 前フレーム〜今フレームが範囲と重なればOK(短い範囲でもフレームの隙間で漏れない)
       if(t>=n.t-h[0]&&pt<=n.t+h[1]&&hd(n)){n.done=true;combo=0;brk++;lastFL=null;last='damage';lastT=t;se(n,'dmghit');if(BT&&BT.play)BT.pt+=btCfg().damage} // 押してしまった
@@ -849,13 +849,13 @@ function update(){
     }else if(n.type==='guide'){
       if(t>n.t+n.len)n.done=true;
     }else{
-      if(!n.head&&t>n.t+WC.head.miss[1]){n.head=true;judge('miss')}
+      if(!n.head&&t>n.t+WC.head.miss[1]){n.head=true;judge('miss',hcOf(n),undefined,catN(n))}
       const h=WC.tick.hit;
       while(n.ti<n.ticks.length){
         const tk=n.ticks[n.ti];
         if(!n.tla&&t>=tk-h[0]&&(holdsAt(n,tk)||(t<=tk+h[1]&&holdsAt(n,t))))n.tla=true; // 判定時刻の位置だけでなく、今見えている帯の位置を押していてもOK
         if(n.tla){if(t>=tk){judge('perfect',n.crit,undefined,n.tsfx[n.ti]?'relay':'tick');if(n.tsfx[n.ti])se(n,'trace');n.tla=false;n.ti++}else break}
-        else if(t>tk+h[1]){judge('miss');n.ti++}
+        else if(t>tk+h[1]){judge('miss',n.crit,undefined,n.tsfx[n.ti]?'relay':'tick');n.ti++}
         else break;
       }
       if(n.head&&n.ti>=n.ticks.length&&t>=n.t+n.len)n.done=true; // 終点の時刻までは帯を残す
