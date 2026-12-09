@@ -2098,7 +2098,7 @@ const SS={q:'',sort:'impl',asc:true,tag:'',un:false,id:null,diff:'hard',sc:1};
 let cur=null,selVis=[],selIdx=0,infoC=new Map(),HS={};
 try{HS=JSON.parse(localStorage.getItem('amatHS')||'{}')}catch(e){}
 // ===== 輝度(強さの数値) / 岩戸開き(達成度%) =====
-// 輝度: 譜面ごとの値=譜面定数+スコア補正+クリア補正 の上位30譜面の平均。 岩戸開き: 全譜面の達成点の合計÷全譜面の満点(定数)の合計
+// 輝度: 譜面ごとの値=譜面定数+スコア補正+クリア補正 の上位30譜面の合計÷30(30譜面に満たない分は0)。 岩戸開き: 全譜面の達成点の合計÷全譜面の満点(定数)の合計
 let RT={};try{RT=JSON.parse(localStorage.getItem('amatRatio')||'{}')}catch(e){} // 譜面ごとのベストのスコア比(ボーナスを含まない0〜1)
 const saveRT=()=>{try{localStorage.setItem('amatRatio',JSON.stringify(RT))}catch(e){}};
 const clrBonus=l=>l>=4?CFG.scoreCfg.ap:l===3?CFG.scoreCfg.ag:l===2?CFG.scoreCfg.fc:0;
@@ -2115,7 +2115,7 @@ function calcRate(){
       pt+=c*(.8*Math.max(0,Math.min(1,(r-.5)/.5))+.2*(l>=4?1:l===3?.75:l===2?.5:.25)); // 達成点=定数×(スコア80%+クリア状況20%)
     }}
   vs.sort((a,b)=>b-a);const top=vs.slice(0,30);
-  return {rate:top.length?top.reduce((a,b)=>a+b,0)/top.length:0,open:mx>0?pt/mx*100:0,n:vs.length};
+  return {rate:top.reduce((a,b)=>a+b,0)/30,open:mx>0?pt/mx*100:0,n:vs.length};
 }
 try{Object.assign(SS,JSON.parse(localStorage.getItem('amatSel')||'{}'))}catch(e){}
 if(!DIFFS.some(d=>d[0]===SS.diff))SS.diff='hard';
