@@ -986,8 +986,8 @@ function draw(){
   g.save();g.beginPath();g.rect(-9,-99,w+18,h+198);for(const [y0,y1] of BR)for(let i=ca;i<cb;i++){const [gx,gw]=gapR(i);g.rect(gx,y0,gw,y1-y0)}g.clip('evenodd'); // 架け橋の所では、つないだレーンの間の縁を引かない
   for(let i=0;i<L;i++){const x0=ox+i*lw+IN,bw=lw-2*IN;g.fillStyle=LC[i%4];g.fillRect(x0-ST.bw/2,0,ST.bw,h);g.fillRect(x0+bw-ST.bw/2,0,ST.bw,h)}
   g.restore();
-  {const cl=LC[ca%4],cr=LC[cb%4],xm=(xL+xR)/2,xa=xL-ST.bw/2,xb=xR+ST.bw/2; // 架け橋の上下の縁(左半分=左のレーンの縁の色 / 右半分=右のレーンの縁の色)
-    for(const [y0,y1] of BR)for(const yy of [y0,y1]){if(yy<0)continue;const th=ST.bw*(TILT.on?vk(yy):1);g.fillStyle=cl;g.fillRect(xa,yy-th/2,xm-xa,th);g.fillStyle=cr;g.fillRect(xm,yy-th/2,xb-xm,th)}}
+  for(const [y0,y1] of BR)for(const yy of [y0,y1]){if(yy<0)continue;const th=ST.bw*(TILT.on?vk(yy):1); // 架け橋の上下の縁(レーンと重なる所には引かない=レーンの間だけ。左半分=左のレーンの縁の色 / 右半分=右のレーンの縁の色)
+    for(let i=ca;i<cb;i++){const [gx,gw]=gapR(i),xm=gx+gw/2;g.fillStyle=LC[i%4];g.fillRect(gx,yy-th/2,xm-gx,th);g.fillStyle=LC[(i+1)%4];g.fillRect(xm,yy-th/2,gx+gw-xm,th)}}
   g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1;
   const s0=spos(0,t);
   for(const bt of bars){const yb=jy-(spos(0,bt)-s0)/scr*jy;if(yb>0&&yb<h){g.beginPath();g.moveTo(0,yb);g.lineTo(w,yb);g.stroke()}}
