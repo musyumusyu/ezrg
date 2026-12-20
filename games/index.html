@@ -378,6 +378,10 @@ button{font:inherit;cursor:pointer}
 .gl.dfc::before{height:28%;background:rgba(255,255,255,.3)}
 .btsides{width:100%}
 .btw2{display:flex;flex-direction:column;align-items:center;gap:12px;width:520px;color:#14166e;text-align:center}
+/* 画面比例の倍率(--vu)がかからない画面(タイトル・リザルト・選曲・道場)の枠や戻るボタン、本体直下のダイアログも、レーンや選曲画面と同じく画面に比例させる */
+#ov:not(.set):not(.tst) .frame{border-width:calc(5px*var(--vu,1))}
+#ov:not(.set):not(.tst) .bk{zoom:var(--vu,1)}
+.dlc{zoom:var(--vu,1)}
 </style></head><body>
 <canvas id="hb"></canvas><canvas id="c"></canvas><canvas id="hc"></canvas>
 <div id="ov"></div><button id="rt" class="pb">リトライ</button><button id="hm" class="pb">選曲へ</button>
@@ -507,9 +511,10 @@ let TM=[],SC=new Map(),bars=[],barSet=new Set();
 let autoRun=false,brk=0,nonP=0,lastFL=null,SM={W:0,unit:0}; // オート中か / コンボ切れ回数 / perfect以外の回数 / スコア配分(重み合計・1重みあたりの点)
 let DJR=null; // 天照道場の挑戦中(null=通常)
 let cnt={},late=0,fast=0,fin0=0,combo=0,maxCombo=0,score=0,lostS=0,last='',lastT=-9,held=[],ptr=new Map(),pp=new Map();
+const goodN=()=>(DJR?DJR.bg:0)+(cnt.good||0); // GOODの数。道場では、前の曲までの分も含める(コンボと同じく引き継ぐ)
 const cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov');
 // 画面の大きさに比例する単位 --vu(横長スマホ844×390を1とする)。固定pxのボタンや文字が、ブラウザの拡大率で見かけの大きさが変わらないようにする
-function setVU(){document.documentElement.style.setProperty('--vu',Math.max(.6,Math.min(2.2,Math.min(innerWidth,innerHeight)/390)).toFixed(3))} // 画面の短い辺÷390(スマホは縦でも横でも1)。ブラウザの拡大・縮小で画面のCSS上の大きさが変わるのを打ち消す
+function setVU(){document.documentElement.style.setProperty('--vu',Math.max(.1,Math.min(innerWidth,innerHeight)/390).toFixed(3))} // 画面の短い辺÷390(スマホは縦でも横でも1)。上限・下限は設けない(選曲画面やレーンと同じく、画面に完全に比例させる)。ブラウザの拡大・縮小で画面のCSS上の大きさが変わるのを打ち消す
 setVU();addEventListener('resize',setVU);addEventListener('orientationchange',setVU);
 // ピンチやダブルタップで拡大されたまま戻らなくなるのを防ぐ(iOSのジェスチャーを止め、拡大率が1を超えたら表示倍率を戻す)
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
@@ -1177,7 +1182,7 @@ function draw(){
       G.save();G.font=`${Math.max(12,sz*.42)}px AmatSerif,Georgia,serif`;G.lineJoin='round';G.lineWidth=3;G.strokeStyle='#fff';G.fillStyle=lastFL==='late'?'red':'#2255ff';
       G.strokeText(lastFL,HW/2,cy-sz*.95);G.fillText(lastFL,HW/2,cy-sz*.95);G.restore()}}
   G.font=`${ls}px AmatSerif,Georgia,serif`;G.fillStyle=ST.cl;G.fillText('COMBO',HW/2,cy+ls*1.8);
-  const fx=CFG.comboFx&&!pv&&brk===0?(nonP===0?'ap':!(cnt.good>0)?'ag':'fc'):null,by=cy+ls*1.8+ns*.95; // AP継続=青紫 / オールグレート継続=金〜緑 / フルコン継続=ピンク〜オレンジ
+  const fx=CFG.comboFx&&!pv&&brk===0?(nonP===0?'ap':!(goodN()>0)?'ag':'fc'):null,by=cy+ls*1.8+ns*.95; // AP継続=青紫 / オールグレート継続=金〜緑 / フルコン継続=ピンク〜オレンジ
   G.font=`${ns}px AmatSerif,Georgia,serif`;G.fillStyle=fx?comboGrad(fx,by-ns*.75,by,G):ST.cn;G.fillText(combo,HW/2,by);G.fillStyle=ST.cn;
   if(DJR&&DJP){ // 道場のGOOD/MISSの数: 前面に、7割の透明度で
     const {l,lf,nf}=DJP,gd=DJR.bg+(cnt.good||0),ms=DJR.bm+(cnt.miss||0),dn=DJR.dan;G.save();G.globalAlpha=.7;
@@ -1192,7 +1197,7 @@ function draw(){
   if(BT&&BT.play&&CFG.btPts)btHud(w,h);
   if(CFG.fps){const ff=Math.min(HW,HH)*.034,fm=ff*.6;G.font=`${ff}px AmatSans,system-ui`;G.textAlign='left';G.fillStyle='#fff';G.fillText(FP.v+' fps',fm,HH-fm);G.textAlign='center'} // 画面の短い辺に比例
   if(t>end-2&&!DJR){ // 終了演出: ALL PERFECT / FULL COMBO / Live Clear
-    const fc=brk===0,ap=fc&&nonP===0,ag=fc&&!ap&&!(cnt.good>0),yy=HH*.45;G.globalAlpha=Math.min(1,(t-(end-2))/.5);
+    const fc=brk===0,ap=fc&&nonP===0,ag=fc&&!ap&&!(goodN()>0),yy=HH*.45;G.globalAlpha=Math.min(1,(t-(end-2))/.5);
     G.font=`${ap||fc?'italic 800 ':''}${Math.min(HW*(ap||fc?.1:.14),(ap||fc?64:90)*K)}px AmatSans,system-ui`;
     G.fillStyle=ap||fc?comboGrad(ap?'ap':ag?'ag':'fc',yy-50,yy+6,G):'#fff';G.fillText(ap?'ALL PERFECT':ag?'ALL GREAT':fc?'FULL COMBO':'Live Clear',HW/2,yy);G.globalAlpha=1}
 }
@@ -1313,13 +1318,15 @@ function lane1(c,W,H,items,flash,bands,cover){ // 1レーンを描く。items=[{
 function paint1(cvp,items,flash,bands,cover){ // canvasの実寸に合わせて描く
   const r=cvp.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=Math.max(1,Math.round(r.width*d)),H=Math.max(1,Math.round(r.height*d));
   if(cvp.width!==W||cvp.height!==H){cvp.width=W;cvp.height=H}
-  const c=cvp.getContext('2d');c.setTransform(d,0,0,d,0,0);lane1(c,r.width,r.height,items,flash,bands,cover);
+  const z=cvp.closest('#ov.set,#ov.tst')?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vu'))||1:1; // 設定画面は --vu で拡縮されるので、その内側の単位で描く(線の太さなども画面に比例させる)
+  const c=cvp.getContext('2d');c.setTransform(d,0,0,d,0,0);if(z!==1){c.scale(z,z);}lane1(c,r.width/z,r.height/z,items,flash,bands,cover);
 }
 const SPV={raf:0};
 function spvLoop(){ // 設定画面の右側に、現在のノーツ速度で落ちてくる1レーンを出す(2拍/秒のループ)
   const cvp=document.getElementById('spv');
   if(!cvp||!cvp.isConnected||ov.className!=='set'){SPV.raf=0;return}
-  const wrap=cvp.parentNode,avail=(innerWidth-560)/2-innerWidth*.025-24; // 設定の列(最大540px)の右に余白があるときだけ表示
+  const wrap=cvp.parentNode,vu=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vu'))||1,IW=innerWidth/vu,avail=(IW-560)/2-IW*.025-24; // 設定画面は --vu で拡縮されているので、その内側の単位(画面÷vu)で測る
+   // 設定の列(最大540px)の右に余白があるときだけ表示
   if(avail<72)wrap.style.display='none';
   else{
     wrap.style.display='flex';wrap.style.width=Math.min(190,avail)+'px';
@@ -1461,12 +1468,12 @@ function fitResult(){ // リザルト全体を、青枠(.frame)の内側に収�
   const f=$('rfit'),n=$('rin'),fr=ov.querySelector('.frame');if(!f||!n||!fr)return;
   n.style.transform='none';
   const W0=520,H0=n.offsetHeight,r=fr.getBoundingClientRect(),m=40; // m=枠の太さ+内側の余白
-  const k=Math.min((r.width-m)/W0,(r.height-m)/H0,1.8);
+  const k=Math.min((r.width-m)/W0,(r.height-m)/H0);
   f.style.width=W0*k+'px';f.style.height=H0*k+'px';n.style.transform=`scale(${k})`;
 }
 addEventListener('resize',()=>{if(ov.className==='result')fitResult()});
 const rbPos=r=>Math.max(0,Math.min(1,r))*100; // バーはスコア配分そのまま(C=50% / B=70% / A=85% / S=95%の位置に文字。SS・SSSはバーに出さない)
-const bonusNow=()=>brk>0?0:nonP===0?CFG.scoreCfg.ap:!(cnt.good>0)?CFG.scoreCfg.ag:CFG.scoreCfg.fc; // 今の時点で取れるボーナス(APが切れたら一気に減る)
+const bonusNow=()=>brk>0?0:nonP===0?CFG.scoreCfg.ap:!(goodN()>0)?CFG.scoreCfg.ag:CFG.scoreCfg.fc; // 今の時点で取れるボーナス(APが切れたら一気に減る)
 const HK='amatHist',loadHist=()=>{try{const a=JSON.parse(localStorage.getItem(HK)||'[]');return Array.isArray(a)?a.filter(r=>r&&typeof r==='object'&&r.c):[]}catch(e){return []}};
 const RK_SSS=.99,RK_SS=.975; // SS/SSSの境目(スコア比)
 const rkOf=r=>r>=RK_SSS?'SSS':r>=RK_SS?'SS':r>=.95?'S':r>=.85?'A':r>=.7?'B':r>=.5?'C':'E';
@@ -1493,7 +1500,7 @@ function showResult(R){
   const rtOn=!R&&cur&&!autoRun&&!PRAC&&!testMode&&!cur.song.custom&&ratio>0,rt0=rtOn?calcRate():null,oldR=rtOn?ratioOf(hsKey(cur.song,cur.diff)):0; // 輝度/岩戸開きの更新前の値
   let best=null,nr=false; // ハイスコアの更新(選曲から遊んだ時のみ。オート時は記録しない)
   if(cur&&!autoRun){const k=hsKey(cur.song,cur.diff);best=HS[k]||0;if(!R&&total>best){best=total;nr=true;HS[k]=total;try{localStorage.setItem('amatHS',JSON.stringify(HS))}catch(e){}}}
-  const ag=fc&&!ap&&!(cnt.good>0),lv=ap?4:ag?3:fc?2:1;
+  const ag=fc&&!ap&&!(goodN()>0),lv=ap?4:ag?3:fc?2:1;
   if(!R&&cur&&!autoRun&&!PRAC&&!testMode){const k=hsKey(cur.song,cur.diff);if((CLR[k]||0)<lv){CLR[k]=lv;try{localStorage.setItem('amatClear',JSON.stringify(CLR))}catch(e){}}}
   const rk=rkOf(ratio);
   let rtx='';if(rtOn){RT[hsKey(cur.song,cur.diff)]=Math.max(oldR,ratio);saveRT();const rt1=calcRate(),dv=rt1.rate-rt0.rate,dop=rt1.open-rt0.open;
@@ -1554,7 +1561,7 @@ function btFit(){ // 画面の大きさに合わせて、できるだけ大き�
   w.style.transform='translate(-50%,-50%)';
   const nw=w.offsetWidth,nh=w.offsetHeight,vw=ov.clientWidth||innerWidth,vh=ov.clientHeight||innerHeight;
   if(!nw||!nh)return;
-  const k=Math.max(.4,Math.min(vw*.9/nw,vh*.86/nh,2.8));
+  const k=Math.max(.02,Math.min(vw*.9/nw,vh*.86/nh));
   w.style.transform=`translate(-50%,-50%) scale(${k})`;
 }
 addEventListener('resize',()=>{if(BT)btFit();ttFit()});
@@ -1563,7 +1570,7 @@ function ttFit(){ // タイトル画面も画面の大きさ・比率に合わ�
   w.style.transform='translate(-50%,-50%)';
   const nw=w.offsetWidth,nh=w.offsetHeight,vw=ov.clientWidth||innerWidth,vh=ov.clientHeight||innerHeight;
   if(!nw||!nh)return;
-  w.style.transform=`translate(-50%,-50%) scale(${Math.max(.4,Math.min(vw*.88/nw,vh*.86/nh,4))})`;
+  w.style.transform=`translate(-50%,-50%) scale(${Math.max(.02,Math.min(vw*.88/nw,vh*.86/nh))})`;
 }
 function btLeave(){
   if(BT)btP2PClose();
