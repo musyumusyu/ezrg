@@ -514,7 +514,8 @@ let cnt={},late=0,fast=0,fin0=0,combo=0,maxCombo=0,score=0,lostS=0,last='',lastT
 const goodN=()=>(DJR?DJR.bg:0)+(cnt.good||0); // GOODの数。道場では、前の曲までの分も含める(コンボと同じく引き継ぐ)
 const cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov');
 // 画面の大きさに比例する単位 --vu(横長スマホ844×390を1とする)。固定pxのボタンや文字が、ブラウザの拡大率で見かけの大きさが変わらないようにする
-function setVU(){document.documentElement.style.setProperty('--vu',Math.max(.1,Math.min(innerWidth,innerHeight)/390).toFixed(3))} // 画面の短い辺÷390(スマホは縦でも横でも1)。上限・下限は設けない(選曲画面やレーンと同じく、画面に完全に比例させる)。ブラウザの拡大・縮小で画面のCSS上の大きさが変わるのを打ち消す
+const VU_REF=520; // ★設定・履歴などの画面の大きさ。小さくするほど全体が大きく、大きくするほど小さくなる(旧:390)
+function setVU(){document.documentElement.style.setProperty('--vu',Math.max(.1,Math.min(innerWidth,innerHeight)/VU_REF).toFixed(3))} // 画面の短い辺÷VU_REF。上限・下限は設けない(選曲画面やレーンと同じく、画面に完全に比例させる)。ブラウザの拡大・縮小で画面のCSS上の大きさが変わるのを打ち消す
 setVU();addEventListener('resize',setVU);addEventListener('orientationchange',setVU);
 // ピンチやダブルタップで拡大されたまま戻らなくなるのを防ぐ(iOSのジェスチャーを止め、拡大率が1を超えたら表示倍率を戻す)
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
