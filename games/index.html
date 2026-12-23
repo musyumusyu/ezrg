@@ -514,8 +514,8 @@ let cnt={},late=0,fast=0,fin0=0,combo=0,maxCombo=0,score=0,lostS=0,last='',lastT
 const goodN=()=>(DJR?DJR.bg:0)+(cnt.good||0); // GOODの数。道場では、前の曲までの分も含める(コンボと同じく引き継ぐ)
 const cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov');
 // 画面の大きさに比例する単位 --vu(横長スマホ844×390を1とする)。固定pxのボタンや文字が、ブラウザの拡大率で見かけの大きさが変わらないようにする
-const VU_REF=520; // ★設定・履歴などの画面の大きさ。小さくするほど全体が大きく、大きくするほど小さくなる(旧:390)
-function setVU(){document.documentElement.style.setProperty('--vu',Math.max(.1,Math.min(innerWidth,innerHeight)/VU_REF).toFixed(3))} // 画面の短い辺÷VU_REF。上限・下限は設けない(選曲画面やレーンと同じく、画面に完全に比例させる)。ブラウザの拡大・縮小で画面のCSS上の大きさが変わるのを打ち消す
+const VU_K=.96; // ★設定・履歴などの画面の大きさ。選曲画面と同じ拡縮率(下記)に対する比。.96で、設定の戻るボタン(48px)が選曲画面右上のボタン(46px)とほぼ同じ大きさになる。小さくしたいときはここを下げる
+function setVU(){document.documentElement.style.setProperty('--vu',Math.max(.1,Math.min(innerWidth/920,innerHeight/690)*VU_K).toFixed(3))} // 選曲画面(fitSel)と同じ min(幅÷920,高さ÷690) を基準にする。画面に完全に比例するので、ブラウザの拡大縮小の影響を受けない
 setVU();addEventListener('resize',setVU);addEventListener('orientationchange',setVU);
 // ピンチやダブルタップで拡大されたまま戻らなくなるのを防ぐ(iOSのジェスチャーを止め、拡大率が1を超えたら表示倍率を戻す)
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
@@ -3464,8 +3464,10 @@ async function djBgmStart(){
 function djBgmStop(){try{DJB.src&&DJB.src.stop()}catch(e){}DJB.src=null}
 function djbPlace(){ // タイトルの巻物: 道場画面と同じ大きさで、BATTLEボタンと同じ高さ・画面の左から1/4あたりに置く
   const b=$('djb'),t=$('btl');if(!b||!t)return;
-  const sc=Math.min(ov.clientWidth/920,ov.clientHeight/690),w=38*sc,h=140*sc,r=t.getBoundingClientRect(),o=ov.getBoundingClientRect();
-  b.style.width=w+'px';b.style.height=h+'px';b.style.left=(ov.clientWidth/4-w/2)+'px';b.style.top=(r.top-o.top+r.height/2-h/2)+'px';
+  // 幅・高さを直接変えると、軸(固定pxの::before/::after)だけ伸び縮みして崩れるので、38×140の実寸のまま transform で丸ごと拡縮する(道場画面の巻物と同じ作り)
+  const sc=Math.min(ov.clientWidth/920,ov.clientHeight/690),r=t.getBoundingClientRect(),o=ov.getBoundingClientRect();
+  b.style.width='38px';b.style.height='140px';b.style.transformOrigin='50% 100%';b.style.transform=`rotate(-13deg) scale(${sc})`;
+  b.style.left=(ov.clientWidth/4-19)+'px';b.style.top=(r.top-o.top+r.height/2+70*sc-140)+'px'; // 拡縮の基準が下端中央なので、拡縮後の見た目の中心がBATTLEの中心に来るように置く
 }
 addEventListener('resize',()=>{if(ov.className==='title')requestAnimationFrame(djbPlace)});
 function showDojo(){
